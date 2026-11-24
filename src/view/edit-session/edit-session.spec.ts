@@ -1,37 +1,30 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { EditSessionService } from './edit-session-service';
 
 describe('desktop edit session', () => {
-    beforeEach(() => {
-        vi.useFakeTimers();
-    });
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
-    it('projects typing locally without committing, even after a pause', () => {
+    it('keeps typing local until an explicit save', async () => {
         const commit = vi.fn();
         const session = new EditSessionService(commit);
         session.startSession('one', false, 'before');
         session.updateBuffer('draft');
-        expect(get(session.projectionStore)?.content).toBe('before');
-        vi.advanceTimersByTime(5000);
-        expect(get(session.projectionStore)?.content).toBe('draft');
+        expect(get(session.stateStore)).toMatchObject({
+            bufferContent: 'draft',
+            dirty: true,
+        });
         expect(commit).not.toHaveBeenCalled();
-        session.endSession();
-        expect(get(session.projectionStore)).toBeNull();
-        expect(commit).not.toHaveBeenCalled();
+
+        await session.requestSave();
+
+        expect(commit).toHaveBeenCalledOnce();
     });
 
-    it('projects composed text and saves only on an explicit request', async () => {
+    it('does not save while composing and saves after composition ends', async () => {
         const commit = vi.fn(() => true);
         const session = new EditSessionService(commit);
         session.startSession('one', true, '');
         session.setComposing(true);
         session.updateBuffer('拼');
-        vi.advanceTimersByTime(1000);
-        expect(get(session.projectionStore)?.content).toBe('');
         await expect(session.requestSave()).resolves.toBe(false);
         session.updateBuffer('拼音');
         session.setComposing(false);

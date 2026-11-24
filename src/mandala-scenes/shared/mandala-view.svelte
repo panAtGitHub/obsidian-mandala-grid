@@ -82,7 +82,6 @@
         view.viewStore,
         (state) => state.document.editing,
     );
-    const draftProjection = view.editSession.projectionStore;
     const subgridTheme = derived(
         view.viewStore,
         (state) => state.ui.mandala.subgridTheme,
@@ -156,7 +155,6 @@
             isMobilePopupEditing: false,
             isMobileFullScreenSearch: Platform.isMobile && $search.showInput,
             mode: $mode,
-            draftProjection: $draftProjection,
         });
         sceneProjection = rootController.resolveProjection(sceneRootContext);
     }

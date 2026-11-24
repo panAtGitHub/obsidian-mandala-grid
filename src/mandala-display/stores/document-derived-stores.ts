@@ -8,7 +8,6 @@ import {
 import { createPinnedSectionSet } from 'src/mandala-display/palette/section-colors';
 import { MandalaView } from 'src/view/view';
 import { buildSetStamp } from 'src/shared/helpers/build-set-stamp';
-import { EditSessionService } from 'src/view/edit-session/edit-session-service';
 import type { Subscriber } from 'src/shared/store/store';
 
 // 这一组都是“从 documentStore 派生出某一小块数据”的轻量 store。
@@ -103,28 +102,22 @@ type ContentStoreView = {
             run: Subscriber<ContentStoreDocumentState, unknown>,
         ) => () => void;
     };
-    editSession: EditSessionService;
     getContentForNode?: (nodeId: string) => string;
 };
 
 export const contentStore = (view: ContentStoreView, nodeId: string) => {
     let currentContent = '';
     let documentContent: Content | undefined;
-    let projectionContent: string | null = null;
     const subscribers = new Set<(value: string) => void>();
     let unsubscribeDocument: (() => void) | null = null;
-    let unsubscribeProjection: (() => void) | null = null;
 
     const resolveCommittedContent = (content: Content | undefined) => {
         const committed = content?.[nodeId];
         return committed?.content ?? view.getContentForNode?.(nodeId) ?? '';
     };
 
-    const resolveNextContent = () =>
-        projectionContent ?? resolveCommittedContent(documentContent);
-
     const emit = () => {
-        const nextContent = resolveNextContent();
+        const nextContent = resolveCommittedContent(documentContent);
         if (nextContent === currentContent) return;
         currentContent = nextContent;
         for (const subscriber of subscribers) {
@@ -139,33 +132,19 @@ export const contentStore = (view: ContentStoreView, nodeId: string) => {
                 emit();
             });
         }
-        if (!unsubscribeProjection) {
-            unsubscribeProjection = view.editSession.projectionStore.subscribe(
-                (projection) => {
-                    projectionContent =
-                        projection?.nodeId === nodeId
-                            ? projection.content
-                            : null;
-                    emit();
-                },
-            );
-        }
     };
 
     const teardown = () => {
         unsubscribeDocument?.();
         unsubscribeDocument = null;
-        unsubscribeProjection?.();
-        unsubscribeProjection = null;
         documentContent = undefined;
-        projectionContent = null;
     };
 
     return {
         subscribe: (run: (value: string) => void) => {
             subscribers.add(run);
             ensureSubscriptions();
-            const initialContent = resolveNextContent();
+            const initialContent = resolveCommittedContent(documentContent);
             currentContent = initialContent;
             run(initialContent);
 

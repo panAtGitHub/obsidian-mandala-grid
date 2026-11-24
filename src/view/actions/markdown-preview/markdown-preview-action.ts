@@ -11,26 +11,13 @@ type MarkdownPreviewRuntime = {
     contentForNode: (nodeId: string) => Readable<string>;
 };
 
-export type MarkdownPreviewSource =
-    | string
-    | {
-          nodeId: string;
-          contentOverride?: string;
-      };
-
-const normalizeSource = (source: MarkdownPreviewSource) =>
-    typeof source === 'string'
-        ? { nodeId: source, contentOverride: undefined }
-        : {
-              nodeId: source.nodeId,
-              contentOverride: source.contentOverride,
-          };
+export type MarkdownPreviewSource = string;
 
 export const createMarkdownPreviewAction = (
     runtime: MarkdownPreviewRuntime,
 ) => {
     return (element: HTMLElement, source: MarkdownPreviewSource) => {
-        let currentSource = normalizeSource(source);
+        let currentSource = source;
         let unsubscribe: () => void;
 
         const render = (content: string) => {
@@ -50,13 +37,8 @@ export const createMarkdownPreviewAction = (
             });
         };
 
-        const subscribeToContent = (nextSource: ReturnType<typeof normalizeSource>) => {
-            if (nextSource.contentOverride !== undefined) {
-                void render(nextSource.contentOverride);
-                return () => undefined;
-            }
-            const id = nextSource.nodeId;
-            const $content = runtime.contentForNode(id);
+        const subscribeToContent = (nodeId: string) => {
+            const $content = runtime.contentForNode(nodeId);
             return $content.subscribe((nextContent) => {
                 void render(nextContent);
             });
@@ -66,15 +48,9 @@ export const createMarkdownPreviewAction = (
 
         return {
             update: (nextSource: MarkdownPreviewSource) => {
-                const normalizedNext = normalizeSource(nextSource);
-                if (
-                    normalizedNext.nodeId === currentSource.nodeId &&
-                    normalizedNext.contentOverride === currentSource.contentOverride
-                ) {
-                    return;
-                }
+                if (nextSource === currentSource) return;
                 unsubscribe();
-                currentSource = normalizedNext;
+                currentSource = nextSource;
                 unsubscribe = subscribeToContent(currentSource);
             },
             destroy: () => {
