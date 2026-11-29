@@ -8,6 +8,71 @@ import { reconcileStructuralMutation } from 'src/mandala-document/runtime/reconc
 import { documentReducer } from 'src/mandala-document/state/document-reducer';
 
 describe('reconcileStructuralMutation', () => {
+    it('keeps latest content when a placeholder snapshot was filled', () => {
+        const source =
+            '<!--section: 1-->root\n<!--section: 1.1-->existing\n<!--section: 2-->keep';
+        const runtime = new MandalaSourceRuntime(source);
+        const state = defaultDocumentState();
+        state.sections.section_id['1.1'] = 'child';
+        state.document.content.child = { content: 'snapshot body' };
+
+        expect(
+            reconcileStructuralMutation(runtime, state, {
+                actionType: 'document/mandala/ensure-children',
+                addedSections: ['1.1'],
+                removedSections: [],
+                changedSections: [],
+                beforeContentBySection: {},
+                emptyPlaceholderSections: ['1.1'],
+            }),
+        ).toBe(source);
+    });
+
+    it('fills only missing empty placeholder sections', () => {
+        const source = '<!--section: 1-->root\n<!--section: 1.1-->existing';
+        const runtime = new MandalaSourceRuntime(source);
+        const state = defaultDocumentState();
+        state.sections.section_id = {
+            '1.1': 'existing',
+            '1.2': 'missing',
+        };
+        state.document.content = {
+            existing: { content: 'stale snapshot' },
+            missing: { content: '' },
+        };
+
+        const result = reconcileStructuralMutation(runtime, state, {
+            actionType: 'document/mandala/ensure-children',
+            addedSections: ['1.1', '1.2'],
+            removedSections: [],
+            changedSections: [],
+            beforeContentBySection: {},
+            emptyPlaceholderSections: ['1.1', '1.2'],
+        });
+
+        expect(result).toContain('<!--section: 1.1-->existing');
+        expect(result).toContain('<!--section: 1.2-->');
+    });
+
+    it('keeps conflicts for added sections without placeholder intent', () => {
+        const runtime = new MandalaSourceRuntime(
+            '<!--section: 1-->root\n<!--section: 1.1-->external',
+        );
+        const state = defaultDocumentState();
+        state.sections.section_id['1.1'] = 'child';
+        state.document.content.child = { content: 'snapshot' };
+
+        expect(() =>
+            reconcileStructuralMutation(runtime, state, {
+                actionType: 'document/mandala/swap',
+                addedSections: ['1.1'],
+                removedSections: [],
+                changedSections: [],
+                beforeContentBySection: {},
+            }),
+        ).toThrow('section 1.1 已被修改');
+    });
+
     it('preserves sections outside a partially loaded state', () => {
         const source = Array.from(
             { length: 365 },
@@ -97,6 +162,7 @@ describe('reconcileStructuralMutation', () => {
         const add = state.meta.mandalaV2.lastStructuralMutation!;
         expect(add.addedSections).toHaveLength(8);
         expect(add.removedSections).toEqual([]);
+        expect(add.emptyPlaceholderSections).toEqual(add.addedSections);
         expect(reconcileStructuralMutation(runtime, state, add)).toContain(
             '<!--section: 2-->keep',
         );
@@ -114,5 +180,28 @@ describe('reconcileStructuralMutation', () => {
         expect(reconcileStructuralMutation(runtime, state, remove)).toBe(
             source,
         );
+    });
+
+    it('marks empty sections created by ensure-core-theme', () => {
+        const state = defaultDocumentState();
+        const source = '<!--section: 1-->root';
+        documentReducer(state, {
+            type: 'document/file/load-from-disk',
+            payload: {
+                document: { data: source, frontmatter: '', position: null },
+                activeSection: '1',
+            },
+        });
+
+        documentReducer(state, {
+            type: 'document/mandala/ensure-core-theme',
+            payload: { theme: '2' },
+        });
+
+        const mutation = state.meta.mandalaV2.lastStructuralMutation;
+        expect(mutation?.emptyPlaceholderSections).toEqual(
+            mutation?.addedSections,
+        );
+        expect(mutation?.emptyPlaceholderSections).toContain('2');
     });
 });

@@ -36,6 +36,7 @@ export type DocumentMeta = {
             removedSections: string[];
             changedSections: string[];
             beforeContentBySection: Record<string, string>;
+            emptyPlaceholderSections?: string[];
         } | null;
         parentToChildrenSlots: Record<string, Partial<Record<number, string>>>;
         subtreeNonEmptyCountBySection: Record<string, number>;

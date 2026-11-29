@@ -299,11 +299,23 @@ const updateDocumentState = (
     if (beforeSections) {
         const afterSections = Object.keys(state.sections.section_id);
         const afterSet = new Set(afterSections);
+        const addedSections = afterSections.filter(
+            (section) => !(section in beforeSections),
+        );
+        const emptyPlaceholderSections =
+            action.type === 'document/mandala/ensure-children' ||
+            action.type === 'document/mandala/ensure-core-theme'
+                ? addedSections.filter((section) => {
+                      const node = state.sections.section_id[section];
+                      return (
+                          node !== undefined &&
+                          state.document.content[node]?.content === ''
+                      );
+                  })
+                : [];
         state.meta.mandalaV2.lastStructuralMutation = {
             actionType: action.type,
-            addedSections: afterSections.filter(
-                (section) => !(section in beforeSections),
-            ),
+            addedSections,
             removedSections: Object.keys(beforeSections).filter(
                 (section) => !afterSet.has(section),
             ),
@@ -316,6 +328,9 @@ const updateDocumentState = (
                 );
             }),
             beforeContentBySection: beforeSections,
+            ...(emptyPlaceholderSections.length > 0
+                ? { emptyPlaceholderSections }
+                : {}),
         };
     }
 

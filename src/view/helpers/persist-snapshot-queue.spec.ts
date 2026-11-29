@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PersistSnapshotQueue } from 'src/view/helpers/persist-snapshot-queue';
 import {
+    patchSectionContents,
     SectionSaveConflict,
     type SectionContentEdit,
 } from 'src/mandala-document/runtime/patch-section-contents';
+import { MandalaSourceRuntime } from 'src/mandala-document/runtime/source-document-runtime';
+import { reconcileStructuralMutation } from 'src/mandala-document/runtime/reconcile-structural-mutation';
+import { defaultDocumentState } from 'src/mandala-document/state/default-document-state';
 
 const edit = (before: string, after: string, sectionId = '1') => ({
     sectionId,
@@ -180,5 +184,77 @@ describe('PersistSnapshotQueue', () => {
             onError.mock.calls.map(([args]) => args.edits?.[0].after),
         ).toEqual(['first', 'first', 'dependent']);
         await expect(queue.flush('a.md')).resolves.toBeUndefined();
+    });
+
+    it('replays duplicate empty placeholder initialization without a conflict', async () => {
+        const sections = Array.from(
+            { length: 8 },
+            (_, index) => `1.${index + 1}`,
+        );
+        const structure = [
+            '<!--section: 1-->center',
+            ...sections.map((section) => `<!--section: ${section}-->`),
+        ].join('\n');
+        const mutation = {
+            actionType: 'document/mandala/ensure-children',
+            addedSections: sections,
+            removedSections: [],
+            changedSections: [],
+            beforeContentBySection: {},
+            emptyPlaceholderSections: sections,
+        };
+        const edits = sections.map((section, index) => ({
+            sectionId: section,
+            before: '',
+            after: `### Slot ${index + 1}`,
+        }));
+        let disk = '<!--section: 1-->center';
+        const reports: unknown[] = [];
+
+        const persistStructure = async (_path: string, data: string) => {
+            const intended = new MandalaSourceRuntime(data);
+            const state = defaultDocumentState();
+            for (const section of sections) {
+                state.sections.section_id[section] = section;
+                state.document.content[section] = {
+                    content: intended.getContent(section) ?? '',
+                };
+            }
+            disk = reconcileStructuralMutation(
+                new MandalaSourceRuntime(disk),
+                state,
+                mutation,
+            );
+        };
+        const persistSections = async (
+            _path: string,
+            pendingEdits: SectionContentEdit[],
+        ) => {
+            disk = patchSectionContents(disk, pendingEdits);
+        };
+        const createQueue = () =>
+            new PersistSnapshotQueue({
+                delayMs: 2000,
+                persistStructure,
+                persistSections,
+                onError: ({ error }) => {
+                    reports.push(error);
+                    return true;
+                },
+            });
+        const first = createQueue();
+        const delayed = createQueue();
+
+        for (const queue of [first, delayed]) {
+            queue.queueStructure('day.md', structure, mutation);
+            queue.queueSections('day.md', edits);
+        }
+
+        await first.flush('day.md');
+        const afterFirst = disk;
+        await delayed.flush('day.md');
+
+        expect(disk).toBe(afterFirst);
+        expect(reports).toEqual([]);
     });
 });

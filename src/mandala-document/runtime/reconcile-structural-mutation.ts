@@ -20,6 +20,7 @@ export const reconcileStructuralMutation = (
         ]),
     );
     const removed = new Set(mutation.removedSections);
+    const emptyPlaceholders = new Set(mutation.emptyPlaceholderSections ?? []);
     for (const section of mutation.removedSections) {
         if (
             runtime.index.sourceOrderedIds.some(
@@ -48,6 +49,10 @@ export const reconcileStructuralMutation = (
         if (next === undefined)
             throw new Error(`未找到 section ${section} 的内容`);
         const current = runtime.getContent(section);
+        if (emptyPlaceholders.has(section)) {
+            if (current === null) desired.set(section, '');
+            continue;
+        }
         const before = mutation.beforeContentBySection[section];
         if (current !== null && current !== before && current !== next) {
             throw new SectionSaveConflict(
