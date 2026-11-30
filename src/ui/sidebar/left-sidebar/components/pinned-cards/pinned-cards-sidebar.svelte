@@ -21,6 +21,7 @@
     import type { ThemeTone } from 'src/mandala-display/contrast/readable-text-tone';
     import { resolvePinnedItemColorStyle } from 'src/mandala-display/policies/pinned-item-color-style';
     import type { LeftSidebarPinnedSortMode } from 'src/stores/view/view-state-type';
+    import { parseSidebarItemContent } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
 
     const view = getView();
     const pinnedNodesArray = PinnedNodesStore(view);
@@ -36,18 +37,6 @@
         title: string;
         body: string;
         colorKey: string | null;
-    };
-
-    const parsePinnedContent = (content: string) => {
-        const lines = content.split('\n');
-        const titleLine = lines.find((line) => line.trim().length > 0) || '';
-        const title = titleLine.replace(/^#+\s*/, '').trim();
-        const titleIndex = lines.indexOf(titleLine);
-        const bodyLine =
-            lines
-                .slice(titleIndex + 1)
-                .find((line) => line.trim().length > 0) || '';
-        return { title, body: bodyLine.trimEnd() };
     };
 
     const pinnedState = derived(
@@ -81,7 +70,7 @@
                 if (cached) return cached;
                 const content =
                     documentState.document.content[nodeId]?.content || '';
-                const preview = parsePinnedContent(content);
+                const preview = parseSidebarItemContent(content);
                 previewCache.set(nodeId, preview);
                 return preview;
             };
@@ -259,7 +248,7 @@
         <div class="pinned-list">
             {#each pinnedItems as item (item.nodeId)}
                 <div
-                    class="pinned-list-item"
+                    class="sidebar-list-item pinned-list-item"
                     class:selected={$activePinnedCard === item.nodeId}
                     class:has-color={Boolean($sectionColors[item.section])}
                     style={getPinnedItemStyle(
@@ -273,12 +262,18 @@
                     role="button"
                     tabindex="0"
                 >
-                    <div class="pinned-header">
-                        <div class="section-path">{item.section}</div>
-                        <div class="pinned-title">{item.title}</div>
+                    <div class="sidebar-list-item-header">
+                        <div class="sidebar-list-item-section">
+                            {item.section}
+                        </div>
+                        <div class="sidebar-list-item-title">
+                            {item.title}
+                        </div>
                     </div>
                     {#if item.body}
-                        <div class="content-preview">{item.body}</div>
+                        <div class="sidebar-list-item-preview">
+                            {item.body}
+                        </div>
                     {/if}
                 </div>
             {/each}
@@ -335,75 +330,6 @@
     .pinned-sort-toggle button.active {
         border-color: var(--interactive-accent);
         color: var(--interactive-accent);
-    }
-
-    .pinned-list-item {
-        padding: 8px 10px;
-        cursor: pointer;
-        border: 1px solid var(--background-modifier-border);
-        border-radius: var(--radius-m);
-        background: var(--pinned-item-bg, var(--background-primary-alt));
-        color: var(--text-normal);
-        transition:
-            background-color 0.1s ease,
-            border-color 0.1s ease;
-    }
-
-    .pinned-list-item:hover {
-        background: var(--pinned-item-bg, var(--background-modifier-hover));
-    }
-
-    .pinned-list-item:active {
-        background: var(
-            --pinned-item-bg,
-            var(--background-modifier-active-hover)
-        );
-    }
-
-    .pinned-list-item.selected {
-        background: var(--pinned-item-bg, var(--background-primary-alt));
-        outline: 2px solid var(--interactive-accent);
-        outline-offset: -2px;
-    }
-
-    .pinned-header {
-        display: flex;
-        align-items: baseline;
-        gap: 8px;
-        justify-content: space-between;
-        margin-bottom: 4px;
-    }
-
-    .section-path {
-        font-size: 12px;
-        font-weight: 600;
-        color: inherit;
-        font-family: var(--font-monospace);
-    }
-
-    .pinned-title {
-        font-size: 13px;
-        font-weight: 600;
-        color: inherit;
-        text-align: right;
-        margin-left: auto;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        max-width: 70%;
-    }
-
-    .content-preview {
-        font-size: 12px;
-        color: inherit;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        line-height: 1.4;
-    }
-
-    :global(.theme-light) .pinned-list-item.has-color {
-        color: var(--text-normal);
     }
 
     :global(.is-mobile) .pinned-cards-container {

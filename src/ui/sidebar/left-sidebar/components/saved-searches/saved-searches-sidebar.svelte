@@ -11,6 +11,10 @@
         type MandalaSearchResult,
     } from 'src/mandala-interaction/helpers/search-utils';
     import { tx } from 'src/lang/translate';
+    import {
+        parseSidebarItemContent,
+        type SidebarItemContent,
+    } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
 
     const view = getView();
     const sidebarSearchKey = derived(
@@ -32,6 +36,7 @@
 
     let selectedSearch: SavedSearch | null = null;
     let results: MandalaSearchResult[] = [];
+    let sidebarResults: Array<MandalaSearchResult & SidebarItemContent> = [];
 
     $: searches = $savedSearchState.searches;
     $: selectedSearch =
@@ -58,6 +63,12 @@
               selectedSearch.sort,
           )
         : [];
+    $: sidebarResults = results.map((result) => {
+        const content =
+            view.documentStore.getValue().document.content[result.nodeId]
+                ?.content ?? result.contentPreview;
+        return { ...result, ...parseSidebarItemContent(content) };
+    });
 
     const selectSearch = (search: SavedSearch) => {
         view.viewStore.dispatch({
@@ -140,20 +151,25 @@
         </div>
         {#if results.length > 0}
             <div class="saved-search-list" role="listbox">
-                {#each results as result (result.section)}
+                {#each sidebarResults as result (result.section)}
                     <button
-                        class="saved-search-item"
+                        class="sidebar-list-item saved-search-item"
                         on:click={() => handleClick(result)}
                         type="button"
                     >
-                        <div class="saved-search-item-content">
-                            <div class="saved-search-section">
+                        <div class="sidebar-list-item-header">
+                            <div class="sidebar-list-item-section">
                                 {result.section}
                             </div>
-                            <div class="saved-search-preview">
-                                {result.contentPreview}
+                            <div class="sidebar-list-item-title">
+                                {result.title}
                             </div>
                         </div>
+                        {#if result.body}
+                            <div class="sidebar-list-item-preview">
+                                {result.body}
+                            </div>
+                        {/if}
                     </button>
                 {/each}
             </div>
@@ -240,51 +256,10 @@
     .saved-search-list {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 8px;
         min-height: 0;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
-    }
-
-    .saved-search-item {
-        width: 100%;
-        font: inherit;
-        text-align: left;
-        border: 1px solid var(--background-modifier-border);
-        border-radius: var(--radius-s);
-        background: var(--background-primary);
-        cursor: pointer;
-        padding: 8px 10px;
-    }
-
-    .saved-search-item:hover,
-    .saved-search-item:focus-visible {
-        border-color: var(--interactive-accent);
-        outline: none;
-    }
-
-    .saved-search-section {
-        color: var(--interactive-accent);
-        font-weight: 700;
-        font-family: var(--font-monospace);
-        font-size: 12px;
-    }
-
-    .saved-search-item-content {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: baseline;
-        gap: 8px;
-        min-width: 0;
-    }
-
-    .saved-search-preview {
-        color: var(--text-normal);
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        line-height: 1.4;
     }
 
     .saved-search-empty {
