@@ -124,6 +124,15 @@
             view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
         }
     };
+
+    const handleKeydown = (
+        event: KeyboardEvent,
+        result: MandalaSearchResult,
+    ) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        handleClick(result);
+    };
 </script>
 
 <div class="saved-searches-container">
@@ -152,10 +161,12 @@
         {#if results.length > 0}
             <div class="saved-search-list" role="listbox">
                 {#each sidebarResults as result (result.section)}
-                    <button
+                    <div
                         class="sidebar-list-item saved-search-item"
                         on:click={() => handleClick(result)}
-                        type="button"
+                        on:keydown={(event) => handleKeydown(event, result)}
+                        role="button"
+                        tabindex="0"
                     >
                         <div class="sidebar-list-item-header">
                             <div class="sidebar-list-item-section">
@@ -170,7 +181,7 @@
                                 {result.body}
                             </div>
                         {/if}
-                    </button>
+                    </div>
                 {/each}
             </div>
         {:else}
