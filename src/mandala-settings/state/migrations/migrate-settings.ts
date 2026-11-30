@@ -19,6 +19,7 @@ import {
     resolveMandalaLayoutId,
 } from 'src/mandala-display/logic/grid-layout';
 import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
+import { normalizeSavedSearches } from 'src/mandala-settings/state/saved-searches';
 
 const VALID_GRID_ORIENTATIONS = new Set([
     'clockwise',
@@ -65,6 +66,7 @@ const createDefaultMandalaView = () => ({
     showDetailSidebarMobile: null as boolean | null,
     pinnedSections: [] as string[],
     sectionColors: {} as Record<string, string[]>,
+    savedSearches: [],
 });
 
 const normalizeDocumentSelectedLayoutId = (
@@ -208,6 +210,9 @@ export const migrateSettings = (settings: Settings | Settings_0_5_4) => {
                     ),
                     sectionColors: normalizeSectionColors(
                         mandalaViewRaw.sectionColors,
+                    ),
+                    savedSearches: normalizeSavedSearches(
+                        mandalaViewRaw.savedSearches,
                     ),
                 };
             }

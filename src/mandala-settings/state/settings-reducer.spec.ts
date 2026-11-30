@@ -401,3 +401,36 @@ describe('color indicator opacity', () => {
         expect(settings.view.mandalaSectionColorOpacity).toBe(28);
     });
 });
+
+describe('saved searches', () => {
+    test('adds and removes saved searches per document', () => {
+        const settings = DEFAULT_SETTINGS();
+
+        settingsReducer(settings, {
+            type: 'settings/documents/add-saved-search',
+            payload: {
+                path: 'a.md',
+                search: { query: '⭕️', match: 'literal', sort: 'asc' },
+            },
+        });
+        settingsReducer(settings, {
+            type: 'settings/documents/add-saved-search',
+            payload: {
+                path: 'a.md',
+                search: { query: '⭕', match: 'literal', sort: 'asc' },
+            },
+        });
+
+        expect(settings.documents['a.md']?.mandalaView.savedSearches).toEqual([
+            { query: '⭕️', match: 'literal', sort: 'asc' },
+        ]);
+
+        settingsReducer(settings, {
+            type: 'settings/documents/remove-saved-search',
+            payload: { path: 'a.md', query: '⭕' },
+        });
+        expect(settings.documents['a.md']?.mandalaView.savedSearches).toEqual(
+            [],
+        );
+    });
+});

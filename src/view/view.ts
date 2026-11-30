@@ -185,6 +185,7 @@ export class MandalaView extends TextFileView {
     private activeFilePath: null | string;
     private lastLoadedBody = '';
     private lastLoadedFrontmatter = '';
+    private removePersistenceCommitListener: (() => void) | null = null;
     private cachedActivation: {
         frontmatter: string;
         activation: MandalaProfileActivation;
@@ -1002,6 +1003,7 @@ export class MandalaView extends TextFileView {
             this.data = data;
 
             if (switchedFile) {
+                this.resetLeftSidebarState();
                 this.resetWeekPlanPresentation();
                 this.workingSetCooldown.cancel();
                 this.activeFilePath = nextPath;
@@ -1025,6 +1027,23 @@ export class MandalaView extends TextFileView {
 
             this.debouncedLoadDocumentToStore();
         }
+    }
+
+    private resetLeftSidebarState() {
+        this.viewStore.batch(() => {
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-mode',
+                payload: { mode: 'cards' },
+            });
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-pinned-sort-mode',
+                payload: { mode: 'section' },
+            });
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-search-key',
+                payload: { key: '' },
+            });
+        });
     }
 
     async onUnloadFile(_file?: TFile) {
@@ -1446,9 +1465,41 @@ export class MandalaView extends TextFileView {
 
     private leaveDocumentViews() {
         const peers = viewsByDocumentStore.get(this.documentStore);
-        if (peers?.delete(this) && peers.size === 1) {
-            for (const peer of peers) peer.workingSetCooldown.schedule();
+        this.removePersistenceCommitListener?.();
+        this.removePersistenceCommitListener = null;
+        if (peers?.delete(this)) {
+            const [peer] = peers;
+            if (peer) peer.registerPersistenceCommitListener();
+            if (peers.size === 1) {
+                for (const peer of peers) {
+                    peer.workingSetCooldown.schedule();
+                }
+            } else if (peers.size === 0) {
+                this.documentSearch.disposeSharedCache?.();
+            }
         }
+    }
+
+    private registerPersistenceCommitListener() {
+        if (this.removePersistenceCommitListener) return;
+        if (
+            !this.persistence ||
+            typeof this.persistence.hasCommitListener !== 'function' ||
+            typeof this.persistence.addCommitListener !== 'function'
+        )
+            return;
+        if (this.persistence.hasCommitListener()) return;
+        this.removePersistenceCommitListener =
+            this.persistence.addCommitListener({
+                onSectionsCommitted: (path, edits) => {
+                    if (this.getCurrentFilePath() !== path) return;
+                    this.documentSearch.applyCommittedEdits(edits);
+                },
+                onStructureCommitted: (path) => {
+                    if (this.getCurrentFilePath() !== path) return;
+                    this.documentSearch.applyCommittedStructure();
+                },
+            });
     }
 
     private joinDocumentViews() {
@@ -1463,6 +1514,7 @@ export class MandalaView extends TextFileView {
                 this.documentStore,
                 this.persistence,
             );
+        this.registerPersistenceCommitListener();
         peers.add(this);
         viewsByDocumentStore.set(this.documentStore, peers);
         if (!existing) return;

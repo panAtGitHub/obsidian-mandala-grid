@@ -127,7 +127,44 @@ describe('migrateSettings', () => {
             showDetailSidebarMobile: null,
             pinnedSections: [],
             sectionColors: {},
+            savedSearches: [],
         });
+    });
+
+    test('normalizes saved searches while preserving their order', () => {
+        const settings = DEFAULT_SETTINGS();
+        settings.documents['foo.md'] = {
+            viewType: 'mandala-grid',
+            activeSection: null,
+            outline: null,
+            mandalaView: {
+                gridOrientation: null,
+                selectedLayoutId: null,
+                selectedCustomLayout: null,
+                lastActiveSection: null,
+                subgridTheme: null,
+                nx9RowsPerPage: 3,
+                showDetailSidebarDesktop: null,
+                showDetailSidebarMobile: null,
+                pinnedSections: ['2'],
+                sectionColors: {},
+                savedSearches: [
+                    { query: '⭕️', match: 'fuzzy', sort: 'desc' },
+                    { query: '⭕', match: 'literal', sort: 'asc' },
+                    { query: '下一步', match: 'fuzzy', sort: 'asc' },
+                ],
+            },
+        };
+
+        migrateSettings(settings);
+
+        expect(settings.documents['foo.md'].mandalaView.savedSearches).toEqual([
+            { query: '⭕️', match: 'literal', sort: 'desc' },
+            { query: '下一步', match: 'fuzzy', sort: 'asc' },
+        ]);
+        expect(settings.documents['foo.md'].mandalaView.pinnedSections).toEqual(
+            ['2'],
+        );
     });
 
     test('preserves valid day-plan week presentation fields', () => {

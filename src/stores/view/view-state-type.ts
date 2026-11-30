@@ -57,6 +57,8 @@ export type FocusTarget =
           page?: number;
       };
 export type SearchSectionSortOrder = 'asc' | 'desc';
+export type LeftSidebarMode = 'cards' | 'search';
+export type LeftSidebarPinnedSortMode = 'section' | 'color' | 'colored';
 
 type ViewStateDocumentKey = `${'doc'}ument`;
 
@@ -73,6 +75,9 @@ export type ViewState = {
         sectionSortOrder: SearchSectionSortOrder;
     };
     ui: {
+        leftSidebarMode: LeftSidebarMode;
+        leftSidebarPinnedSortMode: LeftSidebarPinnedSortMode;
+        leftSidebarSearchKey: string;
         controls: {
             showHelpSidebar: boolean;
             showSettingsSidebar: boolean;

@@ -44,4 +44,51 @@ describe('DocumentSearch', () => {
         );
         expect(ensureFullHydrated).not.toHaveBeenCalled();
     });
+
+    it('reuses saved-search results and updates only the changed section', () => {
+        const runtime = new MandalaSourceRuntime(
+            ['<!--section: 1-->⭕️ open', '<!--section: 2-->✅ done'].join('\n'),
+        );
+        const nodeOne = runtime.getNodeId('1') ?? '';
+        const nodeTwo = runtime.getNodeId('2') ?? '';
+        const documentState = {
+            sections: {
+                section_id: { '1': nodeOne, '2': nodeTwo },
+                id_section: { [nodeOne]: '1', [nodeTwo]: '2' },
+            },
+            document: {
+                content: {
+                    [nodeOne]: { content: '⭕️ open' },
+                    [nodeTwo]: { content: '✅ done' },
+                },
+            },
+            meta: { mandalaV2: { contentRevision: 0 } },
+        };
+        const view = {
+            documentStore: { getValue: () => documentState },
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => runtime.lookup,
+            getSourceSectionIds: () => runtime.index.canonicalOrderedIds,
+        };
+        const search = new DocumentSearch(view as never);
+        const first = search.searchSaved('⭕️');
+        expect(Array.from(first.keys())).toEqual(['1']);
+        expect(search.searchSaved('⭕️')).toBe(first);
+
+        documentState.document.content[nodeOne].content = '✅ open';
+        search.applyDocumentAction(
+            {
+                type: 'document/update-node-content',
+                payload: { nodeId: nodeOne, content: '✅ open' },
+            } as never,
+            documentState as never,
+        );
+
+        expect(Array.from(search.searchSaved('⭕️').keys())).toEqual(['1']);
+        search.applyCommittedEdits([
+            { sectionId: '1', before: '⭕️ open', after: '✅ open' },
+        ]);
+        expect(search.searchSaved('⭕️')).toEqual(new Map());
+        expect(Array.from(search.searchSaved('✅').keys())).toEqual(['1', '2']);
+    });
 });

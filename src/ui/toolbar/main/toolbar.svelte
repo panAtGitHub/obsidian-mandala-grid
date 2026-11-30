@@ -11,7 +11,14 @@
     import { Platform } from 'obsidian';
     import Button from 'src/shared/ui/button.svelte';
     import { lang } from 'src/lang/lang';
-    
+    import { tx } from 'src/lang/translate';
+    import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
+    import {
+        getSavedSearchKey,
+        isValidSavedSearchQuery,
+        resolveSavedSearchMatch,
+    } from 'src/mandala-settings/state/saved-searches';
+
     // Mandala 搜索相关导入
     import MandalaSearchResults from 'src/shared/ui/mandala-search-results.svelte';
     import { convertToMandalaResults } from 'src/mandala-interaction/helpers/search-utils';
@@ -25,26 +32,68 @@
     };
 
     // The center controls (9x9/3x3) live in toolbar-center.svelte.
-    
+
     // 检测是否是 Mandala 模式
     const isMandalaMode = derived(
         view.viewStore,
-        () => view.mandalaMode !== null
+        () => view.mandalaMode !== null,
     );
-    
+
     // Mandala 搜索结果
-    const mandalaSearchResults = derived(
-        [search],
-        ([$search]) => {
-            if (!$search.results || $search.results.size === 0) {
-                return [];
-            }
-            return convertToMandalaResults(
-                $search.results,
-                $search.sectionSortOrder,
-            );
+    const mandalaSearchResults = derived([search], ([$search]) => {
+        if (!$search.results || $search.results.size === 0) {
+            return [];
         }
+        return convertToMandalaResults(
+            $search.results,
+            $search.sectionSortOrder,
+        );
+    });
+
+    const savedSearches = derived(
+        [view.plugin.settings, view.documentStore],
+        () => getCurrentFileSavedSearches(view),
     );
+
+    $: currentSearchIsSaved = $savedSearches.some(
+        (savedSearch) =>
+            getSavedSearchKey(savedSearch.query) ===
+            getSavedSearchKey($search.query),
+    );
+
+    const saveCurrentSearch = () => {
+        const path = view.getCurrentFilePath();
+        const query = $search.query.trim();
+        if (!path || !isValidSavedSearchQuery(query)) return;
+        if (!currentSearchIsSaved) {
+            view.plugin.settings.dispatch({
+                type: 'settings/documents/add-saved-search',
+                payload: {
+                    path,
+                    search: {
+                        query,
+                        match: resolveSavedSearchMatch(
+                            query,
+                            $search.fuzzySearch,
+                        ),
+                        sort: $search.sectionSortOrder,
+                    },
+                },
+            });
+        }
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-search-key',
+            payload: { key: getSavedSearchKey(query) },
+        });
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-mode',
+            payload: { mode: 'search' },
+        });
+        if (!view.plugin.settings.getValue().view.showLeftSidebar) {
+            view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
+        }
+        view.viewStore.dispatch({ type: 'view/search/toggle-input' });
+    };
 
     const isMobile = Platform.isMobile;
 </script>
@@ -77,13 +126,19 @@
 {#if $search.showInput && !isMobile}
     <div class="toolbar-search-input-wrapper">
         <SearchInput />
-        
+
         {#if $search.query.length > 0}
             {#if $isMandalaMode}
                 <!-- Mandala 模式：显示搜索结果下拉列表 -->
-                {#if $mandalaSearchResults.length > 0}
-                    <MandalaSearchResults results={$mandalaSearchResults} />
-                {/if}
+                <MandalaSearchResults results={$mandalaSearchResults} />
+                <button
+                    class="save-search-button"
+                    on:click={saveCurrentSearch}
+                    type="button"
+                    >{currentSearchIsSaved
+                        ? tx('已固定')
+                        : tx('固定到左栏')}</button
+                >
             {:else}
                 <!-- 非九宫格模式：显示导航按钮 -->
                 <SearchNavigationButtons
@@ -128,6 +183,22 @@
         margin-left: 6px;
     }
 
+    .save-search-button {
+        display: block;
+        margin: 6px 0 0 auto;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        background: var(--background-primary);
+        color: var(--interactive-accent);
+        padding: 4px 9px;
+        cursor: pointer;
+    }
+
+    .save-search-button:disabled {
+        color: var(--text-muted);
+        cursor: default;
+    }
+
     .mobile-toggle {
         display: none;
     }
@@ -144,5 +215,4 @@
             display: none;
         }
     }
-
 </style>

@@ -233,6 +233,21 @@ const handlers: Record<string, ViewActionHandler> = {
             showSettingsSidebar: false,
         };
     },
+    'view/left-sidebar/set-mode': (state, action) => {
+        if (action.type !== 'view/left-sidebar/set-mode') return;
+        state.ui.leftSidebarMode = action.payload.mode;
+        state.ui = { ...state.ui };
+    },
+    'view/left-sidebar/set-pinned-sort-mode': (state, action) => {
+        if (action.type !== 'view/left-sidebar/set-pinned-sort-mode') return;
+        state.ui.leftSidebarPinnedSortMode = action.payload.mode;
+        state.ui = { ...state.ui };
+    },
+    'view/left-sidebar/set-search-key': (state, action) => {
+        if (action.type !== 'view/left-sidebar/set-search-key') return;
+        state.ui.leftSidebarSearchKey = action.payload.key;
+        state.ui = { ...state.ui };
+    },
     'view/preview-dialog/open': (state, action) => {
         if (action.type !== 'view/preview-dialog/open') return;
         state.ui.previewDialog = {

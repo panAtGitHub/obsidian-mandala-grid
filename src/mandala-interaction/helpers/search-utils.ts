@@ -42,6 +42,15 @@ export function parseSection(section: string): ParsedSection {
     return { parent, self: section };
 }
 
+const resolveSearchResultNodeId = (section: string, view: MandalaView) => {
+    const nodeId = view.documentStore.getValue().sections.section_id[section];
+    if (nodeId) return nodeId;
+    if (!view.getSectionLookup?.().has(section)) return null;
+
+    view.materializeCoreWorkingSet?.(section);
+    return view.documentStore.getValue().sections.section_id[section] ?? null;
+};
+
 /**
  * 预览搜索结果（不记录历史，用于 Hover 和键盘导航）
  * @param section 目标 section（例如 "3.1.1"）
@@ -49,7 +58,7 @@ export function parseSection(section: string): ParsedSection {
  */
 export function previewSearchResult(section: string, view: MandalaView): void {
     const { self } = parseSection(section);
-    const nodeId = view.documentStore.getValue().sections.section_id[self];
+    const nodeId = resolveSearchResultNodeId(self, view);
 
     if (!nodeId) return;
 
@@ -75,13 +84,13 @@ export function previewSearchResult(section: string, view: MandalaView): void {
 export function navigateToSearchResult(
     section: string,
     view: MandalaView,
-): void {
+): boolean {
     const { self } = parseSection(section);
-    const nodeId = view.documentStore.getValue().sections.section_id[self];
+    const nodeId = resolveSearchResultNodeId(self, view);
 
     if (!nodeId) {
         logger.error(`Section ${self} 不存在`);
-        return;
+        return false;
     }
 
     const theme = resolveNearestThreeByThreeCenterTheme(view, self);
@@ -98,6 +107,7 @@ export function navigateToSearchResult(
     });
 
     // 注意：不自动关闭搜索结果（根据用户选择）
+    return true;
 }
 
 /**

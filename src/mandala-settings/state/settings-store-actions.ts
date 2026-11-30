@@ -13,6 +13,7 @@ import {
     SectionRangeLimit,
     ViewType,
     WeekStart,
+    SavedSearch,
 } from 'src/mandala-settings/state/settings-type';
 import type { MandalaCellFormatConfig } from 'src/mandala-settings/state/frontmatter/mandala-cell-format';
 import { ChangeZoomLevelAction } from 'src/mandala-settings/state/reducers/change-zoom-level';
@@ -156,6 +157,14 @@ export type SettingsActions =
     | PersistMandalaViewStateAction
     | PersistMandalaPinnedSectionsAction
     | PersistMandalaSectionColorsAction
+    | {
+          type: 'settings/documents/add-saved-search';
+          payload: { path: string; search: SavedSearch };
+      }
+    | {
+          type: 'settings/documents/remove-saved-search';
+          payload: { path: string; query: string };
+      }
     | {
           type: 'view/left-sidebar/toggle';
       }

@@ -16,6 +16,9 @@ export const defaultViewState = (
         sectionSortOrder: 'asc',
     },
     ui: {
+        leftSidebarMode: 'cards',
+        leftSidebarPinnedSortMode: 'section',
+        leftSidebarSearchKey: '',
         controls: {
             showHelpSidebar: false,
             showSettingsSidebar: false,

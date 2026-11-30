@@ -20,6 +20,7 @@
     import { Palette, Pin } from 'lucide-svelte';
     import type { ThemeTone } from 'src/mandala-display/contrast/readable-text-tone';
     import { resolvePinnedItemColorStyle } from 'src/mandala-display/policies/pinned-item-color-style';
+    import type { LeftSidebarPinnedSortMode } from 'src/stores/view/view-state-type';
 
     const view = getView();
     const pinnedNodesArray = PinnedNodesStore(view);
@@ -121,19 +122,31 @@
         },
     );
 
-    let sortMode: 'section' | 'color' | 'colored' = 'section';
+    const pinnedSortMode = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarPinnedSortMode,
+    );
+    let sortMode: LeftSidebarPinnedSortMode = 'section';
+    $: sortMode = $pinnedSortMode;
 
     $: hasPinnedItems = $pinnedState.items.length > 0;
     $: hasColoredItems = $pinnedState.coloredItems.length > 0;
 
     $: {
         if (!hasColoredItems && sortMode === 'colored') {
-            sortMode = hasPinnedItems ? 'section' : 'color';
+            setSortMode(hasPinnedItems ? 'section' : 'color');
         }
         if (!hasPinnedItems && hasColoredItems && sortMode !== 'colored') {
-            sortMode = 'colored';
+            setSortMode('colored');
         }
     }
+
+    const setSortMode = (mode: LeftSidebarPinnedSortMode) => {
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-pinned-sort-mode',
+            payload: { mode },
+        });
+    };
 
     const getColorRank = (colorKey: string | null) => {
         if (!colorKey) return Number.POSITIVE_INFINITY;
@@ -217,7 +230,7 @@
             {#if hasPinnedItems}
                 <button
                     class:active={sortMode === 'section'}
-                    on:click={() => (sortMode = 'section')}
+                    on:click={() => setSortMode('section')}
                     type="button"
                 >
                     <Pin class="svg-icon" size="12" />
@@ -225,7 +238,7 @@
                 </button>
                 <button
                     class:active={sortMode === 'color'}
-                    on:click={() => (sortMode = 'color')}
+                    on:click={() => setSortMode('color')}
                     type="button"
                 >
                     <Pin class="svg-icon" size="12" />
@@ -235,7 +248,7 @@
             {#if hasColoredItems}
                 <button
                     class:active={sortMode === 'colored'}
-                    on:click={() => (sortMode = 'colored')}
+                    on:click={() => setSortMode('colored')}
                     type="button"
                 >
                     <Palette class="svg-icon" size="12" />
@@ -300,7 +313,7 @@
     .pinned-sort-toggle {
         display: flex;
         gap: 6px;
-        padding: 0 8px;
+        padding: 0 112px 0 8px;
     }
 
     .pinned-sort-toggle button {

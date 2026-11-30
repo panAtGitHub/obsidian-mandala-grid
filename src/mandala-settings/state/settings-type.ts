@@ -38,6 +38,12 @@ export type MandalaCustomLayout = {
     pattern: string;
 };
 export type MandalaSectionColorAssignments = Partial<Record<string, string[]>>;
+export type SavedSearchMatch = 'literal' | 'fuzzy';
+export type SavedSearch = {
+    query: string;
+    match: SavedSearchMatch;
+    sort: 'asc' | 'desc';
+};
 export type MandalaViewDocumentPreferences = {
     gridOrientation: MandalaGridOrientation | null;
     selectedLayoutId: string | null;
@@ -51,6 +57,7 @@ export type MandalaViewDocumentPreferences = {
     showDetailSidebarMobile: boolean | null;
     pinnedSections: string[];
     sectionColors: MandalaSectionColorAssignments;
+    savedSearches?: SavedSearch[];
 };
 export type MandalaExportMode = 'png-square' | 'png-screen' | 'pdf-a4';
 export type LastExportPreset = {

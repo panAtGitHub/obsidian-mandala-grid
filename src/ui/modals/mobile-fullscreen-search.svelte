@@ -8,6 +8,12 @@
     import SearchInput from 'src/ui/toolbar/main/components/search-input.svelte';
     import SearchNavigationButtons from 'src/ui/toolbar/main/components/search/search-navigation-buttons.svelte';
     import SearchActions from 'src/ui/toolbar/main/components/search-actions.svelte';
+    import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
+    import {
+        getSavedSearchKey,
+        isValidSavedSearchQuery,
+        resolveSavedSearchMatch,
+    } from 'src/mandala-settings/state/saved-searches';
 
     import type { MandalaSearchResult } from 'src/mandala-interaction/helpers/search-utils';
     import {
@@ -18,6 +24,10 @@
 
     const view = getView();
     const search = searchStore(view);
+    const savedSearches = svelteDerived(
+        [view.plugin.settings, view.documentStore],
+        () => getCurrentFileSavedSearches(view),
+    );
 
     const isMandalaMode = svelteDerived(
         view.viewStore,
@@ -49,6 +59,46 @@
         selectedIndex = index;
         pendingResult = result;
         previewSearchResult(result.section, view);
+    };
+
+    $: currentSearchIsSaved = $savedSearches.some(
+        (savedSearch) =>
+            getSavedSearchKey(savedSearch.query) ===
+            getSavedSearchKey($search.query),
+    );
+
+    const saveCurrentSearch = () => {
+        const path = view.getCurrentFilePath();
+        const query = $search.query.trim();
+        if (!path || !isValidSavedSearchQuery(query)) return;
+        if (!currentSearchIsSaved) {
+            view.plugin.settings.dispatch({
+                type: 'settings/documents/add-saved-search',
+                payload: {
+                    path,
+                    search: {
+                        query,
+                        match: resolveSavedSearchMatch(
+                            query,
+                            $search.fuzzySearch,
+                        ),
+                        sort: $search.sectionSortOrder,
+                    },
+                },
+            });
+        }
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-search-key',
+            payload: { key: getSavedSearchKey(query) },
+        });
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-mode',
+            payload: { mode: 'search' },
+        });
+        close();
+        if (!view.plugin.settings.getValue().view.showLeftSidebar) {
+            view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
+        }
     };
 
     // Keep the full-screen search pinned to the visible viewport on iOS
@@ -118,6 +168,14 @@
                 {($mandalaSearchResults ?? []).length}
                 {tx('个结果')}
             </div>
+            <button
+                class="mobile-save-search"
+                on:click|stopPropagation={saveCurrentSearch}
+                type="button"
+                >{currentSearchIsSaved
+                    ? tx('已固定')
+                    : tx('固定到左栏')}</button
+            >
             {#if ($mandalaSearchResults ?? []).length === 0}
                 <div class="no-results">{tx('无匹配结果')}</div>
             {:else}
@@ -236,6 +294,21 @@
         border-bottom: none;
         border-radius: var(--radius-m) var(--radius-m) 0 0;
         background: var(--background-secondary);
+    }
+
+    .mobile-save-search {
+        margin: 8px 0;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 6px;
+        background: var(--background-primary);
+        color: var(--interactive-accent);
+        padding: 5px 9px;
+        cursor: pointer;
+    }
+
+    .mobile-save-search:disabled {
+        color: var(--text-muted);
+        cursor: default;
     }
 
     .results-list {

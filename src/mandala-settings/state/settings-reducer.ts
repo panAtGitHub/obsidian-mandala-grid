@@ -20,6 +20,11 @@ import {
     normalizeMandalaCustomLayouts,
 } from 'src/mandala-display/logic/grid-layout';
 import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
+import {
+    getSavedSearchKey,
+    normalizeSavedSearch,
+    normalizeSavedSearches,
+} from './saved-searches';
 
 type SettingsActionHandler = (store: Settings, action: SettingsActions) => void;
 
@@ -71,6 +76,7 @@ const createDefaultDocumentPreferences = (): DocumentPreferences => ({
         showDetailSidebarMobile: null,
         pinnedSections: [],
         sectionColors: {},
+        savedSearches: [],
     },
 });
 
@@ -99,6 +105,7 @@ const getOrCreateMandalaViewPreferences = (
             showDetailSidebarMobile: null,
             pinnedSections: [],
             sectionColors: {},
+            savedSearches: [],
         };
     }
     if (preferences.mandalaView.selectedCustomLayout === undefined) {
@@ -212,6 +219,39 @@ const settingsHandlers: Record<string, SettingsActionHandler> = {
         );
         if (JSON.stringify(current) === JSON.stringify(normalized)) return;
         mandalaView.sectionColors = normalized;
+    },
+    'settings/documents/add-saved-search': (store, action) => {
+        if (action.type !== 'settings/documents/add-saved-search') return;
+        const search = normalizeSavedSearch(action.payload.search);
+        if (!search) return;
+        const preferences = getOrCreateDocumentPreferences(
+            store,
+            action.payload.path,
+        );
+        const mandalaView = getOrCreateMandalaViewPreferences(preferences);
+        const searches = normalizeSavedSearches(mandalaView.savedSearches);
+        if (
+            searches.some(
+                (item) =>
+                    getSavedSearchKey(item.query) ===
+                    getSavedSearchKey(search.query),
+            )
+        ) {
+            return;
+        }
+        mandalaView.savedSearches = [...searches, search];
+    },
+    'settings/documents/remove-saved-search': (store, action) => {
+        if (action.type !== 'settings/documents/remove-saved-search') return;
+        const preferences = getOrCreateDocumentPreferences(
+            store,
+            action.payload.path,
+        );
+        const mandalaView = getOrCreateMandalaViewPreferences(preferences);
+        const key = getSavedSearchKey(action.payload.query);
+        mandalaView.savedSearches = normalizeSavedSearches(
+            mandalaView.savedSearches,
+        ).filter((item) => getSavedSearchKey(item.query) !== key);
     },
     'settings/documents/update-document-path': (store, action) => {
         if (action.type !== 'settings/documents/update-document-path') return;

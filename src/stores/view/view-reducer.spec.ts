@@ -10,6 +10,39 @@ vi.mock('obsidian', () => ({
 }));
 
 describe('viewReducer', () => {
+    test('keeps left-sidebar mode and selections in the pane state', () => {
+        const state = defaultViewState('3x3');
+
+        viewReducer(
+            state,
+            {
+                type: 'view/left-sidebar/set-mode',
+                payload: { mode: 'search' },
+            },
+            {} as MandalaGridDocument,
+        );
+        viewReducer(
+            state,
+            {
+                type: 'view/left-sidebar/set-search-key',
+                payload: { key: '⭕' },
+            },
+            {} as MandalaGridDocument,
+        );
+        viewReducer(
+            state,
+            {
+                type: 'view/left-sidebar/set-pinned-sort-mode',
+                payload: { mode: 'colored' },
+            },
+            {} as MandalaGridDocument,
+        );
+
+        expect(state.ui.leftSidebarMode).toBe('search');
+        expect(state.ui.leftSidebarSearchKey).toBe('⭕');
+        expect(state.ui.leftSidebarPinnedSortMode).toBe('colored');
+    });
+
     test('stores mandala mode in view-local state', () => {
         const state = defaultViewState('3x3');
 

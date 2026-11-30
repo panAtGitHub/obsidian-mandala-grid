@@ -1,14 +1,14 @@
 <script lang="ts">
     import { getView } from 'src/mandala-scenes/shared/shell/context';
-    import {
-        LeftSidebarActiveTabStore,
-        ShowLeftSidebarStore,
-    } from 'src/mandala-settings/state/derived/view-settings-store';
+    import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import TabHeader from './components/tab-header/tab-header.svelte';
     import { onMount, onDestroy } from 'svelte';
     import PinnedCards from 'src/ui/sidebar/left-sidebar/components/pinned-cards/pinned-cards-sidebar.svelte';
     import { limitPreviewHeightStore } from 'src/mandala-settings/state/derived/limit-preview-height-store';
     import { Platform } from 'obsidian';
+    import SavedSearches from 'src/ui/sidebar/left-sidebar/components/saved-searches/saved-searches-sidebar.svelte';
+    import type { SidebarMode } from './components/tab-header/tab-header.svelte';
+    import { derived } from 'src/shared/store/derived';
 
     const MIN_WIDTH = 250;
     // used to animate using CSS transition width, can go to 0
@@ -82,7 +82,18 @@
             },
         });
     };
-    const activeTab = LeftSidebarActiveTabStore(view);
+    const sidebarMode = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarMode,
+    );
+    let mode: SidebarMode = 'cards';
+    $: mode = $sidebarMode;
+    const setMode = (nextMode: SidebarMode) => {
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-mode',
+            payload: { mode: nextMode },
+        });
+    };
 </script>
 
 <div
@@ -93,10 +104,12 @@
     class:is-open={animatedSidebarWidth > 0}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
 >
-    <TabHeader />
+    <TabHeader {mode} onChange={setMode} />
     <div class="resizer" on:mousedown={onStartResize}></div>
-    {#if $activeTab === 'pinned-cards'}
+    {#if mode === 'cards'}
         <PinnedCards />
+    {:else}
+        <SavedSearches />
     {/if}
 </div>
 

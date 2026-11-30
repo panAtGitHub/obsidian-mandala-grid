@@ -4,6 +4,7 @@ import {
     parsePinnedSectionsFromPersistedState,
     parseSectionColorsFromPersistedState,
 } from 'src/mandala-display/palette/section-colors';
+import { normalizeSavedSearches } from 'src/mandala-settings/state/saved-searches';
 
 const getCurrentFilePath = (view: MandalaView) => view.file?.path ?? null;
 
@@ -24,4 +25,11 @@ export const getCurrentFileSectionColorsSource = (view: MandalaView) =>
     getCurrentFileMandalaViewPreferences(view)?.sectionColors ?? null;
 
 export const getCurrentFileSectionColorMap = (view: MandalaView) =>
-    parseSectionColorsFromPersistedState(getCurrentFileSectionColorsSource(view));
+    parseSectionColorsFromPersistedState(
+        getCurrentFileSectionColorsSource(view),
+    );
+
+export const getCurrentFileSavedSearches = (view: MandalaView) =>
+    normalizeSavedSearches(
+        getCurrentFileMandalaViewPreferences(view)?.savedSearches,
+    );

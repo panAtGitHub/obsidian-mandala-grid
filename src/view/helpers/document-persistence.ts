@@ -14,11 +14,17 @@ import {
 } from 'src/mandala-document/runtime/reconcile-structural-mutation';
 import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 
+export type DocumentPersistenceCommitListener = {
+    onSectionsCommitted?: (path: string, edits: SectionContentEdit[]) => void;
+    onStructureCommitted?: (path: string, mutation: StructuralMutation) => void;
+};
+
 export class DocumentPersistence {
     readonly queue: PersistSnapshotQueue;
     private readonly persistSnapshotErrorKeys = new Map<string, string>();
     private readonly pendingRecoveryWrites = new Set<Promise<boolean>>();
     private readonly failedRecoveryCopies = new Map<string, string>();
+    private commitListener: DocumentPersistenceCommitListener | null = null;
 
     constructor(private readonly app: App) {
         this.queue = new PersistSnapshotQueue({
@@ -38,6 +44,30 @@ export class DocumentPersistence {
                 return backedUp;
             },
         });
+    }
+
+    hasCommitListener() {
+        return Boolean(this.commitListener);
+    }
+
+    addCommitListener(listener: DocumentPersistenceCommitListener) {
+        this.commitListener = listener;
+        return () => {
+            if (this.commitListener === listener) this.commitListener = null;
+        };
+    }
+
+    private notifyCommit(
+        notify: (listener: DocumentPersistenceCommitListener) => void,
+    ) {
+        try {
+            if (this.commitListener) notify(this.commitListener);
+        } catch (error) {
+            logger.error(
+                '[mandala-view] search commit notification failed',
+                error,
+            );
+        }
     }
 
     async flush() {
@@ -125,6 +155,9 @@ export class DocumentPersistence {
             throw new Error('缺少明确的结构修改范围');
         });
         this.persistSnapshotErrorKeys.delete(path);
+        this.notifyCommit((listener) =>
+            listener.onStructureCommitted?.(path, structuralMutation),
+        );
     }
 
     async persistSectionEdits(path: string, edits: SectionContentEdit[]) {
@@ -134,6 +167,9 @@ export class DocumentPersistence {
             patchSectionContents(markdown, edits),
         );
         this.persistSnapshotErrorKeys.delete(path);
+        this.notifyCommit((listener) =>
+            listener.onSectionsCommitted?.(path, edits),
+        );
     }
 
     private handlePersistSnapshotError(

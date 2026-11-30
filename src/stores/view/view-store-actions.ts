@@ -16,6 +16,7 @@ import { MandalaMode } from 'src/mandala-settings/state/settings-type';
 import type { Nx9ActiveCell } from 'src/mandala-scenes/view-nx9/context';
 import type {
     FocusTarget,
+    LeftSidebarPinnedSortMode,
     WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
 
@@ -100,6 +101,18 @@ export type SearchAction =
 export type ViewUIAction =
     | ToggleHelpSidebarAction
     | ToggleSettingsSidebarAction
+    | {
+          type: 'view/left-sidebar/set-mode';
+          payload: { mode: 'cards' | 'search' };
+      }
+    | {
+          type: 'view/left-sidebar/set-pinned-sort-mode';
+          payload: { mode: LeftSidebarPinnedSortMode };
+      }
+    | {
+          type: 'view/left-sidebar/set-search-key';
+          payload: { key: string };
+      }
     | { type: 'view/close-modals'; payload?: { closeAllModals: boolean } };
 
 export type PreviewDialogAction =

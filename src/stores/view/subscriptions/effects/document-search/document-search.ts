@@ -1,9 +1,23 @@
 import { MandalaView } from 'src/view/view';
 import Fuse, { FuseResult } from 'fuse.js';
+import { writable, type Writable } from 'svelte/store';
 import { DocumentStoreAction } from 'src/mandala-document/state/document-store-actions';
 import { DocumentState } from 'src/mandala-document/state/document-state-type';
+import type { SectionContentEdit } from 'src/mandala-document/runtime/patch-section-contents';
+import type { SavedSearchMatch } from 'src/mandala-settings/state/settings-type';
 
 type SearchItem = { sectionId: string; nodeId: string; content: string };
+type CachedSearch = {
+    query: string;
+    fuzzySearch: boolean;
+    results: Map<string, NodeSearchResult>;
+};
+
+const cachedSearchesByDocument = new WeakMap<
+    object,
+    Map<string, CachedSearch>
+>();
+const savedSearchRevisionsByDocument = new WeakMap<object, Writable<number>>();
 
 export type NodeSearchResult = FuseResult<SearchItem>;
 
@@ -14,14 +28,35 @@ const STRUCTURAL_ACTIONS = new Set<DocumentStoreAction['type']>([
 ]);
 
 export class DocumentSearch {
-    constructor(private view: MandalaView) {}
+    constructor(private view: MandalaView) {
+        this.cachedSearches =
+            cachedSearchesByDocument.get(view.documentStore) ??
+            new Map<string, CachedSearch>();
+        cachedSearchesByDocument.set(view.documentStore, this.cachedSearches);
+        this.savedSearchRevision =
+            savedSearchRevisionsByDocument.get(view.documentStore) ??
+            writable(0);
+        savedSearchRevisionsByDocument.set(
+            view.documentStore,
+            this.savedSearchRevision,
+        );
+    }
     private fuse: Fuse<SearchItem> | null = null;
     private fuzzySearch = false;
+    private readonly fuses = new Map<boolean, Fuse<SearchItem>>();
+    private readonly committedFuses = new Map<boolean, Fuse<SearchItem>>();
+    private readonly cachedSearches: Map<string, CachedSearch>;
+    readonly savedSearchRevision: Writable<number>;
     private collection = new Map<string, SearchItem>();
+    private committedCollection = new Map<string, SearchItem>();
     private collectionInitialized = false;
+    private committedCollectionInitialized = false;
 
-    private buildCollectionFromDocument = (documentState: DocumentState) => {
-        this.collection.clear();
+    private buildCollectionFromDocument = (
+        documentState: DocumentState,
+        collection: Map<string, SearchItem>,
+    ) => {
+        collection.clear();
         const lookup = this.view.getSectionLookup?.();
         const sectionIds =
             this.view.getSourceSectionIds?.() ??
@@ -36,35 +71,70 @@ export class DocumentSearch {
                 documentState.document.content[nodeId]?.content ??
                 '';
             if (content.length === 0) continue;
-            this.collection.set(sectionId, {
+            collection.set(sectionId, {
                 sectionId,
                 nodeId,
                 content,
             });
         }
-        this.collectionInitialized = true;
     };
 
     private rebuildFuse = (fuzzySearch: boolean) => {
+        const fuse = this.createFuse(
+            [...this.collection.values()],
+            fuzzySearch,
+        );
+        this.fuses.set(fuzzySearch, fuse);
         this.fuzzySearch = fuzzySearch;
-        this.fuse = new Fuse([...this.collection.values()], {
+        this.fuse = fuse;
+    };
+
+    private createFuse = (collection: SearchItem[], fuzzySearch: boolean) =>
+        new Fuse(collection, {
             keys: ['content'],
             threshold: fuzzySearch ? 0.4 : 0,
             shouldSort: true,
             isCaseSensitive: false,
             ignoreLocation: true,
         });
+
+    private ensureCollection = () => {
+        const documentState = this.view.documentStore.getValue();
+        if (!this.collectionInitialized) {
+            this.buildCollectionFromDocument(documentState, this.collection);
+            this.collectionInitialized = true;
+        }
+        if (!this.committedCollectionInitialized) {
+            this.buildCollectionFromDocument(
+                documentState,
+                this.committedCollection,
+            );
+            this.committedCollectionInitialized = true;
+        }
     };
 
-    private ensureCollectionAndFuse = () => {
-        const documentState = this.view.documentStore.getValue();
-        const fuzzySearch = this.view.viewStore.getValue().search.fuzzySearch;
-        if (!this.collectionInitialized) {
-            this.buildCollectionFromDocument(documentState);
+    private ensureFuse = (fuzzySearch: boolean) => {
+        this.ensureCollection();
+        const existing = this.fuses.get(fuzzySearch);
+        if (existing) {
+            this.fuse = existing;
+            this.fuzzySearch = fuzzySearch;
+            return existing;
         }
-        if (!this.fuse || this.fuzzySearch !== fuzzySearch) {
-            this.rebuildFuse(fuzzySearch);
-        }
+        this.rebuildFuse(fuzzySearch);
+        return this.fuses.get(fuzzySearch)!;
+    };
+
+    private ensureCommittedFuse = (fuzzySearch: boolean) => {
+        this.ensureCollection();
+        const existing = this.committedFuses.get(fuzzySearch);
+        if (existing) return existing;
+        const fuse = this.createFuse(
+            [...this.committedCollection.values()],
+            fuzzySearch,
+        );
+        this.committedFuses.set(fuzzySearch, fuse);
+        return fuse;
     };
 
     private upsertSection = (
@@ -92,8 +162,43 @@ export class DocumentSearch {
     };
 
     private updateFuseCollection = () => {
-        if (!this.fuse) return;
-        this.fuse.setCollection([...this.collection.values()]);
+        const collection = [...this.collection.values()];
+        for (const fuse of this.fuses.values()) fuse.setCollection(collection);
+    };
+
+    private normalizeForLiteralSearch = (value: string) =>
+        value.replace(/⭕️?/gu, '⭕').toLocaleLowerCase();
+
+    private getCacheKey = (query: string, fuzzySearch: boolean) =>
+        `${fuzzySearch ? 'fuzzy' : 'literal'}:${this.normalizeForLiteralSearch(query)}`;
+
+    private getLiteralResult = (
+        item: SearchItem,
+        query: string,
+    ): NodeSearchResult | null => {
+        const content = this.normalizeForLiteralSearch(item.content);
+        const pattern = this.normalizeForLiteralSearch(query);
+        if (!pattern || !content.includes(pattern)) return null;
+        return { item, refIndex: 0, score: 0 };
+    };
+
+    private getFuzzyResult = (
+        item: SearchItem,
+        query: string,
+    ): NodeSearchResult | null =>
+        this.createFuse([item], true).search(query)[0] ?? null;
+
+    private updateCachedSection = (sectionId: string) => {
+        const item = this.committedCollection.get(sectionId);
+        for (const cached of this.cachedSearches.values()) {
+            const result = item
+                ? cached.fuzzySearch
+                    ? this.getFuzzyResult(item, cached.query)
+                    : this.getLiteralResult(item, cached.query)
+                : null;
+            if (result) cached.results.set(sectionId, result);
+            else cached.results.delete(sectionId);
+        }
     };
 
     applyDocumentAction = (
@@ -101,9 +206,7 @@ export class DocumentSearch {
         documentState: DocumentState,
     ) => {
         if (action.type === 'document/file/load-from-disk') {
-            this.collectionInitialized = false;
-            this.collection.clear();
-            this.fuse = null;
+            this.resetAll();
             return;
         }
 
@@ -145,32 +248,99 @@ export class DocumentSearch {
             }
             this.collectionInitialized = false;
             this.fuse = null;
+            this.fuses.clear();
             return;
         }
 
         if (STRUCTURAL_ACTIONS.has(action.type)) {
             this.collectionInitialized = false;
             this.fuse = null;
+            this.fuses.clear();
         }
+    };
+
+    applyCommittedEdits = (edits: SectionContentEdit[]) => {
+        if (edits.length === 0) return;
+        this.ensureCollection();
+        const documentState = this.view.documentStore.getValue();
+        for (const edit of edits) {
+            const nodeId =
+                this.view.getSectionLookup?.().getNodeId(edit.sectionId) ??
+                documentState.sections.section_id[edit.sectionId];
+            if (!nodeId || edit.after.length === 0) {
+                this.collection.delete(edit.sectionId);
+                this.committedCollection.delete(edit.sectionId);
+                continue;
+            }
+            const item = {
+                sectionId: edit.sectionId,
+                nodeId,
+                content: edit.after,
+            };
+            this.collection.set(edit.sectionId, item);
+            this.committedCollection.set(edit.sectionId, item);
+        }
+        this.updateFuseCollection();
+        const committedCollection = [...this.committedCollection.values()];
+        for (const fuse of this.committedFuses.values())
+            fuse.setCollection(committedCollection);
+        for (const edit of edits) this.updateCachedSection(edit.sectionId);
+        this.savedSearchRevision.update((value) => value + 1);
+    };
+
+    applyCommittedStructure = () => {
+        this.resetAll();
+    };
+
+    disposeSharedCache = () => {
+        this.resetAll();
+        cachedSearchesByDocument.delete(this.view.documentStore);
+        savedSearchRevisionsByDocument.delete(this.view.documentStore);
     };
 
     resetIndex = () => {
         this.fuse = null;
+        this.fuses.clear();
     };
 
     resetAll = () => {
         this.collectionInitialized = false;
         this.collection.clear();
+        this.committedCollectionInitialized = false;
+        this.committedCollection.clear();
         this.fuse = null;
+        this.fuses.clear();
+        this.cachedSearches.clear();
+        this.committedFuses.clear();
+        this.savedSearchRevision.update((value) => value + 1);
     };
 
     search = (query: string) => {
-        this.ensureCollectionAndFuse();
-        const results = this.fuse!.search(query);
-        const map: Map<string, NodeSearchResult> = new Map();
-        for (const result of results) {
-            map.set(result.item.sectionId, result);
+        const fuzzySearch = this.view.viewStore.getValue().search.fuzzySearch;
+        const results = this.ensureFuse(fuzzySearch).search(query);
+        const map = new Map<string, NodeSearchResult>();
+        for (const result of results) map.set(result.item.sectionId, result);
+        return map;
+    };
+
+    searchSaved = (query: string, match: SavedSearchMatch = 'literal') => {
+        const fuzzySearch = match === 'fuzzy';
+        const key = this.getCacheKey(query, fuzzySearch);
+        const cached = this.cachedSearches.get(key);
+        if (cached) return cached.results;
+        this.ensureCollection();
+        const map = new Map<string, NodeSearchResult>();
+        if (fuzzySearch) {
+            for (const result of this.ensureCommittedFuse(true).search(query)) {
+                map.set(result.item.sectionId, result);
+            }
+        } else {
+            for (const item of this.committedCollection.values()) {
+                const result = this.getLiteralResult(item, query);
+                if (result) map.set(item.sectionId, result);
+            }
         }
+        this.cachedSearches.set(key, { query, fuzzySearch, results: map });
         return map;
     };
 }
