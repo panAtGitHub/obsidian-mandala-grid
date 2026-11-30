@@ -316,7 +316,7 @@
         align-items: center;
         gap: 6px;
         min-height: 30px;
-        padding: 0 8px;
+        padding: 0 0 2px;
     }
 
     .pinned-sort-toggle button {
