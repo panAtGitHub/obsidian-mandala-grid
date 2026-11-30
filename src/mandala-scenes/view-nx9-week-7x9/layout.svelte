@@ -254,7 +254,7 @@
     }
 
     .week-calendar-day-header {
-        border-radius: 8px;
+        border-radius: 8px 8px 0 0;
         background: color-mix(
             in srgb,
             var(--background-primary) 92%,
