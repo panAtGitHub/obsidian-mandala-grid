@@ -248,7 +248,7 @@
         <div class="pinned-list">
             {#each pinnedItems as item (item.nodeId)}
                 <div
-                    class="sidebar-list-item pinned-list-item"
+                    class="pinned-list-item"
                     class:selected={$activePinnedCard === item.nodeId}
                     class:has-color={Boolean($sectionColors[item.section])}
                     style={getPinnedItemStyle(
@@ -262,18 +262,12 @@
                     role="button"
                     tabindex="0"
                 >
-                    <div class="sidebar-list-item-header">
-                        <div class="sidebar-list-item-section">
-                            {item.section}
-                        </div>
-                        <div class="sidebar-list-item-title">
-                            {item.title}
-                        </div>
+                    <div class="pinned-header">
+                        <div class="section-path">{item.section}</div>
+                        <div class="pinned-title">{item.title}</div>
                     </div>
                     {#if item.body}
-                        <div class="sidebar-list-item-preview">
-                            {item.body}
-                        </div>
+                        <div class="content-preview">{item.body}</div>
                     {/if}
                 </div>
             {/each}
@@ -330,6 +324,84 @@
     .pinned-sort-toggle button.active {
         border-color: var(--interactive-accent);
         color: var(--interactive-accent);
+    }
+
+    .pinned-list-item,
+    :global(.sidebar-list-item) {
+        padding: 8px 10px;
+        cursor: pointer;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: var(--radius-m);
+        background: var(--pinned-item-bg, var(--background-primary-alt));
+        color: var(--text-normal);
+        transition:
+            background-color 0.1s ease,
+            border-color 0.1s ease;
+    }
+
+    .pinned-list-item:hover,
+    :global(.sidebar-list-item:hover) {
+        background: var(--pinned-item-bg, var(--background-modifier-hover));
+    }
+
+    .pinned-list-item:active,
+    :global(.sidebar-list-item:active) {
+        background: var(
+            --pinned-item-bg,
+            var(--background-modifier-active-hover)
+        );
+    }
+
+    .pinned-list-item.selected,
+    :global(.sidebar-list-item.selected),
+    :global(.sidebar-list-item:focus-visible) {
+        background: var(--pinned-item-bg, var(--background-primary-alt));
+        outline: 2px solid var(--interactive-accent);
+        outline-offset: -2px;
+    }
+
+    .pinned-header,
+    :global(.sidebar-list-item-header) {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        justify-content: space-between;
+        margin-bottom: 4px;
+    }
+
+    .section-path,
+    :global(.sidebar-list-item-section) {
+        font-size: 12px;
+        font-weight: 600;
+        color: inherit;
+        font-family: var(--font-monospace);
+    }
+
+    .pinned-title,
+    :global(.sidebar-list-item-title) {
+        font-size: 13px;
+        font-weight: 600;
+        color: inherit;
+        text-align: right;
+        margin-left: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 70%;
+    }
+
+    .content-preview,
+    :global(.sidebar-list-item-preview) {
+        font-size: 12px;
+        color: inherit;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.4;
+    }
+
+    :global(.theme-light) .pinned-list-item.has-color {
+        color: var(--text-normal);
     }
 
     :global(.is-mobile) .pinned-cards-container {
