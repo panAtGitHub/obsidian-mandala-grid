@@ -30,14 +30,11 @@
 
 <style>
     .sidebar-mode-switch {
-        position: absolute;
-        top: 18px;
-        right: 8px;
-        z-index: 1;
         display: flex;
         align-items: center;
         gap: 0;
         width: fit-content;
+        flex: 0 0 auto;
         box-sizing: border-box;
         padding: 2px;
         border: 1px solid var(--background-modifier-border);
@@ -47,6 +44,9 @@
 
     .sidebar-mode-switch button {
         min-width: 42px;
+        height: 28px;
+        min-height: 0;
+        box-sizing: border-box;
         border: 0;
         border-radius: 999px;
         background: transparent;

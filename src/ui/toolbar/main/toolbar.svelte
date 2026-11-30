@@ -4,11 +4,13 @@
     import { searchStore } from 'src/stores/view/derived/search-store';
     import SearchInput from './components/search-input.svelte';
     import LeftSidebarToggle from './components/left-sidebar-toggle.svelte';
+    import TabHeader from 'src/ui/sidebar/left-sidebar/components/tab-header/tab-header.svelte';
     import SearchNavigationButtons from './components/search/search-navigation-buttons.svelte';
     import SearchActions from './components/search-actions.svelte';
     import { writable, derived } from 'svelte/store';
     import { Menu } from 'lucide-svelte';
     import { Platform } from 'obsidian';
+    import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import Button from 'src/shared/ui/button.svelte';
     import { lang } from 'src/lang/lang';
     import { tx } from 'src/lang/translate';
@@ -25,6 +27,11 @@
 
     const view = getView();
     const search = searchStore(view);
+    const showLeftSidebar = ShowLeftSidebarStore(view);
+    const sidebarMode = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarMode,
+    );
 
     const showControls = writable(false);
     const toggleShowControls = () => {
@@ -95,6 +102,13 @@
         view.viewStore.dispatch({ type: 'view/search/toggle-input' });
     };
 
+    const setSidebarMode = (mode) => {
+        view.viewStore.dispatch({
+            type: 'view/left-sidebar/set-mode',
+            payload: { mode },
+        });
+    };
+
     const isMobile = Platform.isMobile;
 </script>
 
@@ -118,6 +132,9 @@
             data-visible={$showControls}
         >
             <LeftSidebarToggle />
+            {#if $showLeftSidebar}
+                <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
+            {/if}
             <SearchToggle />
         </div>
     </div>
@@ -130,15 +147,14 @@
         {#if $search.query.length > 0}
             {#if $isMandalaMode}
                 <!-- Mandala 模式：显示搜索结果下拉列表 -->
-                <MandalaSearchResults results={$mandalaSearchResults} />
-                <button
-                    class="save-search-button"
-                    on:click={saveCurrentSearch}
-                    type="button"
-                    >{currentSearchIsSaved
+                <MandalaSearchResults
+                    actionActive={currentSearchIsSaved}
+                    actionLabel={currentSearchIsSaved
                         ? tx('已固定')
-                        : tx('固定到左栏')}</button
-                >
+                        : tx('固定到左栏')}
+                    onAction={saveCurrentSearch}
+                    results={$mandalaSearchResults}
+                />
             {:else}
                 <!-- 非九宫格模式：显示导航按钮 -->
                 <SearchNavigationButtons
@@ -181,22 +197,6 @@
     .toolbar-search-input-wrapper {
         position: relative;
         margin-left: 6px;
-    }
-
-    .save-search-button {
-        display: block;
-        margin: 6px 0 0 auto;
-        border: 1px solid var(--background-modifier-border);
-        border-radius: 6px;
-        background: var(--background-primary);
-        color: var(--interactive-accent);
-        padding: 4px 9px;
-        cursor: pointer;
-    }
-
-    .save-search-button:disabled {
-        color: var(--text-muted);
-        cursor: default;
     }
 
     .mobile-toggle {

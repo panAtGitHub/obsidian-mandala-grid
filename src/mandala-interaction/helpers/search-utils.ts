@@ -163,7 +163,10 @@ export function compareSectionIds(a: string, b: string): number {
  */
 export function extractPreview(content: string, maxLength = 60): string {
     // 去除换行符和多余空格
-    const cleaned = content.replace(/\s+/g, ' ').trim();
+    const cleaned = content
+        .replace(/^\s*#{1,6}\s+/u, '')
+        .replace(/\s+/g, ' ')
+        .trim();
     return (
         cleaned.slice(0, maxLength) + (cleaned.length > maxLength ? '...' : '')
     );

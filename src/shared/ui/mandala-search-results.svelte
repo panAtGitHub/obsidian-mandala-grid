@@ -12,6 +12,9 @@
     export let onSelect: ((_result: MandalaSearchResult) => void) | undefined =
         undefined;
     export let layout: 'dropdown' | 'list' = 'dropdown';
+    export let actionLabel = '';
+    export let actionActive = false;
+    export let onAction: (() => void) | undefined = undefined;
 
     const view = getView();
     const SEARCH_INPUT_SELECTOR = '.search-input-wrapper';
@@ -216,9 +219,32 @@
     tabindex="-1"
 >
     {#if results.length === 0}
+        {#if actionLabel}
+            <div class="results-header">
+                <div class="results-count">0 个结果</div>
+                <button
+                    aria-pressed={actionActive}
+                    class:active={actionActive}
+                    class="results-action"
+                    on:click|stopPropagation={() => onAction?.()}
+                    type="button">{actionLabel}</button
+                >
+            </div>
+        {/if}
         <div class="no-results">无匹配结果</div>
     {:else}
-        <div class="results-count">{results.length} 个结果</div>
+        <div class="results-header">
+            <div class="results-count">{results.length} 个结果</div>
+            {#if actionLabel}
+                <button
+                    aria-pressed={actionActive}
+                    class:active={actionActive}
+                    class="results-action"
+                    on:click|stopPropagation={() => onAction?.()}
+                    type="button">{actionLabel}</button
+                >
+            {/if}
+        </div>
         {#each results as result, index (result.nodeId)}
             <div
                 class="search-result-item"
@@ -231,8 +257,10 @@
                 aria-selected={selectedIndex === index}
                 tabindex="-1"
             >
-                <div class="section-path">{result.section}</div>
-                <div class="content-preview">{result.contentPreview}</div>
+                <div class="search-result-content">
+                    <div class="section-path">{result.section}</div>
+                    <div class="content-preview">{result.contentPreview}</div>
+                </div>
             </div>
         {/each}
     {/if}
@@ -262,12 +290,41 @@
         z-index: auto;
     }
 
-    .results-count {
-        padding: 8px 12px;
+    .results-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px;
         font-size: 11px;
         color: var(--text-muted);
         border-bottom: 1px solid var(--background-modifier-border);
         background: var(--background-secondary);
+    }
+
+    .results-count {
+        min-width: 0;
+        font-size: 11px;
+    }
+
+    .results-action {
+        flex: 0 0 auto;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: var(--radius-s);
+        background: var(--background-primary);
+        color: var(--interactive-accent);
+        padding: 4px 8px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+
+    .results-action.active {
+        border-color: var(--interactive-accent);
+        background: color-mix(
+            in srgb,
+            var(--interactive-accent) 12%,
+            var(--background-primary)
+        );
     }
 
     .no-results {
@@ -278,7 +335,7 @@
     }
 
     .search-result-item {
-        padding: 10px 12px;
+        padding: 8px 10px;
         cursor: pointer;
         border-bottom: 1px solid var(--background-modifier-border);
         transition: background-color 0.1s ease;
@@ -296,15 +353,23 @@
         background: var(--background-modifier-active-hover);
     }
 
+    .search-result-content {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+    }
+
     .section-path {
         font-size: 13px;
         font-weight: 600;
         color: var(--text-accent);
-        margin-bottom: 4px;
         font-family: var(--font-monospace);
     }
 
     .content-preview {
+        min-width: 0;
         font-size: 12px;
         color: var(--text-muted);
         overflow: hidden;
@@ -330,6 +395,10 @@
 
         .search-result-item {
             padding: 12px;
+        }
+
+        .results-action {
+            padding: 5px 9px;
         }
 
         .section-path {

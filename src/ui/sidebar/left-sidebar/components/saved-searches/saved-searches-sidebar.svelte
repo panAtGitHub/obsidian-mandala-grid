@@ -146,9 +146,13 @@
                         on:click={() => handleClick(result)}
                         type="button"
                     >
-                        <div class="saved-search-section">{result.section}</div>
-                        <div class="saved-search-preview">
-                            {result.contentPreview}
+                        <div class="saved-search-item-content">
+                            <div class="saved-search-section">
+                                {result.section}
+                            </div>
+                            <div class="saved-search-preview">
+                                {result.contentPreview}
+                            </div>
                         </div>
                     </button>
                 {/each}
@@ -178,10 +182,18 @@
 
     .saved-search-tabs {
         display: flex;
+        flex: 0 0 auto;
         gap: 6px;
         min-width: 0;
+        min-height: 30px;
+        align-items: center;
         overflow-x: auto;
-        padding: 0 112px 2px 2px;
+        padding: 0 2px 2px;
+        scrollbar-width: none;
+    }
+
+    .saved-search-tabs::-webkit-scrollbar {
+        display: none;
     }
 
     .saved-search-tabs button,
@@ -228,7 +240,7 @@
     .saved-search-list {
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 4px;
         min-height: 0;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
@@ -239,8 +251,8 @@
         font: inherit;
         text-align: left;
         border: 1px solid var(--background-modifier-border);
-        border-radius: var(--radius-m);
-        background: var(--background-primary-alt);
+        border-radius: var(--radius-s);
+        background: var(--background-primary);
         cursor: pointer;
         padding: 8px 10px;
     }
@@ -254,13 +266,25 @@
     .saved-search-section {
         color: var(--interactive-accent);
         font-weight: 700;
+        font-family: var(--font-monospace);
+        font-size: 12px;
+    }
+
+    .saved-search-item-content {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
     }
 
     .saved-search-preview {
         color: var(--text-normal);
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        line-height: 1.4;
     }
 
     .saved-search-empty {

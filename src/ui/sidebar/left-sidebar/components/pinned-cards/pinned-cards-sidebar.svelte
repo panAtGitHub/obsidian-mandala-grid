@@ -312,8 +312,11 @@
 
     .pinned-sort-toggle {
         display: flex;
+        flex: 0 0 auto;
+        align-items: center;
         gap: 6px;
-        padding: 0 112px 0 8px;
+        min-height: 30px;
+        padding: 0 8px;
     }
 
     .pinned-sort-toggle button {

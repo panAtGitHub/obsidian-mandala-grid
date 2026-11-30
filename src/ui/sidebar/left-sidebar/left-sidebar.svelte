@@ -1,7 +1,6 @@
 <script lang="ts">
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
-    import TabHeader from './components/tab-header/tab-header.svelte';
     import { onMount, onDestroy } from 'svelte';
     import { writable } from 'svelte/store';
     import PinnedCards from 'src/ui/sidebar/left-sidebar/components/pinned-cards/pinned-cards-sidebar.svelte';
@@ -94,14 +93,6 @@
             },
         });
     };
-    const setMode = (nextMode: SidebarMode) => {
-        modeStore.set(nextMode);
-        if (sidebarElement) sidebarElement.dataset.mode = nextMode;
-        view.viewStore.dispatch({
-            type: 'view/left-sidebar/set-mode',
-            payload: { mode: nextMode },
-        });
-    };
 </script>
 
 <div
@@ -114,7 +105,6 @@
     data-mode={mode}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
 >
-    <TabHeader {mode} onChange={setMode} />
     <div class="resizer" on:mousedown={onStartResize}></div>
     <div class="sidebar-panel sidebar-cards-panel">
         <PinnedCards />
