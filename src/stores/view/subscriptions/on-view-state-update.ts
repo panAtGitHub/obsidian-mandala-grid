@@ -108,6 +108,12 @@ export const onViewStateUpdate = (
     ) {
         persistCurrentMandalaViewState(view);
     }
+    if (
+        action.type === 'view/mandala/week-layout/set' ||
+        action.type === 'view/mandala/week-calendar-slots/set'
+    ) {
+        persistCurrentMandalaViewState(view);
+    }
 
     // effects
     if (

@@ -82,6 +82,7 @@ import {
     isMandalaDetailSidebarVisible as isMandalaDetailSidebarVisibleFromRuntimeState,
     persistCurrentMandalaLayout as persistCurrentMandalaLayoutFromRuntimeState,
     persistMandalaUiState as persistMandalaUiStateToRuntimeState,
+    restoreCachedMandalaWeekPlanState as restoreCachedMandalaWeekPlanStateFromRuntimeState,
     restoreCachedMandalaUiState as restoreCachedMandalaUiStateFromRuntimeState,
     setCurrentNx9RowsPerPage as setCurrentNx9RowsPerPageFromRuntimeState,
     toggleCurrentMandalaDetailSidebar as toggleCurrentMandalaDetailSidebarFromRuntimeState,
@@ -1750,6 +1751,7 @@ export class MandalaView extends TextFileView {
         if (this.isWorkingSetProjection && initialTarget) {
             this.restoreMandalaUiState(filePath, initialTarget.centerSection);
         } else if (existingDayPlanTarget) {
+            this.restoreMandalaWeekPlanState(filePath);
             if (!this.shouldSkipAutoFocusToday()) {
                 this.focusMandalaSection(existingDayPlanTarget);
             }
@@ -1853,6 +1855,14 @@ export class MandalaView extends TextFileView {
             path,
             this.mandalaUiStateByPath,
             fallbackSubgridTheme,
+        );
+    }
+
+    private restoreMandalaWeekPlanState(path: string) {
+        restoreCachedMandalaWeekPlanStateFromRuntimeState(
+            this,
+            path,
+            this.mandalaUiStateByPath,
         );
     }
 

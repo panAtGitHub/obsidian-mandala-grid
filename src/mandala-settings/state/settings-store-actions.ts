@@ -416,6 +416,8 @@ export type PersistMandalaViewStateAction = {
         lastActiveSection: string | null;
         subgridTheme: string | null;
         nx9RowsPerPage?: number;
+        weekPlanLayout?: 'grid' | 'calendar';
+        weekCalendarSlots?: number[];
         showDetailSidebarDesktop?: boolean | null;
         showDetailSidebarMobile?: boolean | null;
     };

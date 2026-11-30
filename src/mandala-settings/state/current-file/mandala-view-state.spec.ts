@@ -11,6 +11,10 @@ import {
 import type { PersistMandalaViewStateAction } from 'src/mandala-settings/state/settings-store-actions';
 import type { Settings } from 'src/mandala-settings/state/settings-type';
 import { defaultViewState } from 'src/stores/view/default-view-state';
+import {
+    restoreCachedMandalaUiState,
+    restoreCachedMandalaWeekPlanState,
+} from 'src/view/helpers/mandala-view-runtime-state';
 import type { MandalaView } from 'src/view/view';
 
 type ViewDispatchAction = {
@@ -26,6 +30,8 @@ const createTestView = ({
     globalDesktopSidebar = false,
     globalMobileSidebar = false,
     subgridMaxDepth = 'unlimited' as number | 'unlimited',
+    weekPlanLayout = 'grid' as const,
+    weekCalendarSlots = [2, 4],
 }: {
     path?: string;
     isMobile?: boolean;
@@ -34,6 +40,8 @@ const createTestView = ({
     globalDesktopSidebar?: boolean;
     globalMobileSidebar?: boolean;
     subgridMaxDepth?: number | 'unlimited';
+    weekPlanLayout?: 'grid' | 'calendar';
+    weekCalendarSlots?: number[];
 } = {}) => {
     Platform.isMobile = isMobile;
     Platform.isDesktop = !isMobile;
@@ -89,6 +97,7 @@ const createTestView = ({
                     dayPlanDateHeadingCustomTemplate: '',
                 },
             }),
+            canUseWeekPlanMode: () => true,
             viewStore: {
                 getValue: () => ({
                     document: {
@@ -98,6 +107,14 @@ const createTestView = ({
                         mandala: {
                             showDetailSidebar,
                             subgridTheme: '2',
+                            sceneState: {
+                                nx9: {
+                                    weekPlan: {
+                                        layout: weekPlanLayout,
+                                        calendarSlots: weekCalendarSlots,
+                                    },
+                                },
+                            },
                         },
                     },
                 }),
@@ -210,6 +227,20 @@ describe('persistCurrentMandalaViewState', () => {
             'settings/documents/persist-mandala-view-state',
         );
         expect(action.payload.showDetailSidebarDesktop).toBe(true);
+    });
+
+    it('persists the day-plan week presentation state', () => {
+        const { view, dispatch } = createTestView({
+            weekPlanLayout: 'calendar',
+            weekCalendarSlots: [4, 2],
+        });
+
+        persistCurrentMandalaViewState(view);
+
+        const action = dispatch.mock.calls[0]?.[0];
+
+        expect(action.payload.weekPlanLayout).toBe('calendar');
+        expect(action.payload.weekCalendarSlots).toEqual([2, 4]);
     });
 });
 
@@ -357,5 +388,44 @@ describe('restoreMandalaUiState', () => {
             type: 'view/mandala/week-calendar-slots/set',
             payload: { slots: [2, 4] },
         });
+    });
+
+    it('restores persisted week presentation when the view cache is empty', () => {
+        const { view, viewDispatch, settings } = createTestView();
+        settings.documents['demo.md'].mandalaView.weekPlanLayout = 'calendar';
+        settings.documents['demo.md'].mandalaView.weekCalendarSlots = [4];
+
+        restoreCachedMandalaUiState(view, 'demo.md', new Map());
+
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-layout/set',
+            payload: { layout: 'calendar' },
+        });
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-calendar-slots/set',
+            payload: { slots: [4] },
+        });
+    });
+
+    it('restores only week presentation for the auto-focused day-plan path', () => {
+        const { view, viewDispatch, settings } = createTestView();
+        settings.documents['demo.md'].mandalaView.weekPlanLayout = 'calendar';
+        settings.documents['demo.md'].mandalaView.weekCalendarSlots = [4];
+
+        restoreCachedMandalaWeekPlanState(view, 'demo.md', new Map());
+
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-layout/set',
+            payload: { layout: 'calendar' },
+        });
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-calendar-slots/set',
+            payload: { slots: [4] },
+        });
+        expect(viewDispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'view/mandala/focus-target/set',
+            }),
+        );
     });
 });

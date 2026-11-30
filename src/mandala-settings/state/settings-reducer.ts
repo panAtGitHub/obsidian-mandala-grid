@@ -19,6 +19,7 @@ import {
     normalizeCustomMandalaPattern,
     normalizeMandalaCustomLayouts,
 } from 'src/mandala-display/logic/grid-layout';
+import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
 
 type SettingsActionHandler = (store: Settings, action: SettingsActions) => void;
 
@@ -166,6 +167,17 @@ const settingsHandlers: Record<string, SettingsActionHandler> = {
             nx9RowsPerPage >= 1
         ) {
             mandalaView.nx9RowsPerPage = nx9RowsPerPage;
+        }
+        if (
+            action.payload.weekPlanLayout === 'grid' ||
+            action.payload.weekPlanLayout === 'calendar'
+        ) {
+            mandalaView.weekPlanLayout = action.payload.weekPlanLayout;
+        }
+        if (Array.isArray(action.payload.weekCalendarSlots)) {
+            mandalaView.weekCalendarSlots = normalizeWeekPlanCalendarSlots(
+                action.payload.weekCalendarSlots,
+            );
         }
     },
     'settings/documents/persist-mandala-pinned-sections': (store, action) => {

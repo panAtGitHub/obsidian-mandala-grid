@@ -18,6 +18,10 @@ import type {
     ViewState,
     WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
+import {
+    DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    normalizeWeekPlanCalendarSlots,
+} from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
 
 export type MandalaUiStateSnapshot = {
@@ -171,6 +175,23 @@ export const persistCurrentMandalaViewState = (
     const nextMobileSidebarVisibility = Platform.isMobile
         ? showDetailSidebar
         : currentMobileSidebarVisibility;
+    const shouldPersistWeekPlanState = view.canUseWeekPlanMode();
+    const weekPlanLayout = shouldPersistWeekPlanState
+        ? getMandalaWeekPlanLayout(viewState)
+        : undefined;
+    const weekCalendarSlots = shouldPersistWeekPlanState
+        ? getMandalaWeekCalendarSlots(viewState)
+        : undefined;
+    const currentWeekCalendarSlots = normalizeWeekPlanCalendarSlots(
+        currentMandalaViewState?.weekCalendarSlots ??
+            DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    );
+    const weekPlanStateChanged =
+        shouldPersistWeekPlanState &&
+        ((currentMandalaViewState?.weekPlanLayout ?? 'grid') !==
+            weekPlanLayout ||
+            JSON.stringify(currentWeekCalendarSlots) !==
+                JSON.stringify(weekCalendarSlots));
 
     if (
         (currentMandalaViewState?.selectedLayoutId ?? null) ===
@@ -185,7 +206,8 @@ export const persistCurrentMandalaViewState = (
         (currentMandalaViewState?.nx9RowsPerPage ??
             DEFAULT_NX9_ROWS_PER_PAGE) === nx9RowsPerPage &&
         currentDesktopSidebarVisibility === nextDesktopSidebarVisibility &&
-        currentMobileSidebarVisibility === nextMobileSidebarVisibility
+        currentMobileSidebarVisibility === nextMobileSidebarVisibility &&
+        !weekPlanStateChanged
     ) {
         return;
     }
@@ -202,8 +224,29 @@ export const persistCurrentMandalaViewState = (
             nx9RowsPerPage,
             showDetailSidebarDesktop: nextDesktopSidebarVisibility,
             showDetailSidebarMobile: nextMobileSidebarVisibility,
+            ...(weekPlanLayout ? { weekPlanLayout } : {}),
+            ...(weekCalendarSlots ? { weekCalendarSlots } : {}),
         },
     });
+};
+
+export const getPersistedMandalaWeekPlanState = (
+    view: MandalaView,
+    path = view.getCurrentFilePath(),
+    settings = view.plugin.settings.getValue(),
+): Pick<MandalaUiStateSnapshot, 'weekPlanLayout' | 'weekCalendarSlots'> => {
+    if (!path || !view.canUseWeekPlanMode()) return {};
+    const persisted = settings.documents[path]?.mandalaView;
+    return {
+        weekPlanLayout:
+            persisted?.weekPlanLayout === 'grid' ||
+            persisted?.weekPlanLayout === 'calendar'
+                ? persisted.weekPlanLayout
+                : undefined,
+        weekCalendarSlots: Array.isArray(persisted?.weekCalendarSlots)
+            ? normalizeWeekPlanCalendarSlots(persisted.weekCalendarSlots)
+            : undefined,
+    };
 };
 
 export const restoreMandalaUiState = (
@@ -230,6 +273,26 @@ export const restoreMandalaUiState = (
         type: 'view/mandala/week-anchor-date/set',
         payload: { date: weekAnchorDate },
     });
+    restoreMandalaWeekPlanState(view, nextState);
+    view.viewStore.dispatch({
+        type: 'view/mandala/focus-target/set',
+        payload: { focusTarget },
+    });
+    view.viewStore.dispatch({
+        type: 'view/mandala/swap/cancel',
+    });
+
+    return {
+        focusTarget,
+    };
+};
+
+export const restoreMandalaWeekPlanState = (
+    view: MandalaView,
+    nextState:
+        | Pick<MandalaUiStateSnapshot, 'weekPlanLayout' | 'weekCalendarSlots'>
+        | undefined,
+) => {
     if (nextState?.weekPlanLayout) {
         view.viewStore.dispatch({
             type: 'view/mandala/week-layout/set',
@@ -242,15 +305,4 @@ export const restoreMandalaUiState = (
             payload: { slots: nextState.weekCalendarSlots },
         });
     }
-    view.viewStore.dispatch({
-        type: 'view/mandala/focus-target/set',
-        payload: { focusTarget },
-    });
-    view.viewStore.dispatch({
-        type: 'view/mandala/swap/cancel',
-    });
-
-    return {
-        focusTarget,
-    };
 };

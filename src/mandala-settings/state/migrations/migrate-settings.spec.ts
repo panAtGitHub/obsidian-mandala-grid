@@ -130,6 +130,36 @@ describe('migrateSettings', () => {
         });
     });
 
+    test('preserves valid day-plan week presentation fields', () => {
+        const settings = DEFAULT_SETTINGS();
+        settings.documents['day-plan.md'] = {
+            viewType: 'mandala-grid',
+            activeSection: null,
+            outline: null,
+            mandalaView: {
+                gridOrientation: null,
+                selectedLayoutId: null,
+                selectedCustomLayout: null,
+                lastActiveSection: null,
+                subgridTheme: null,
+                nx9RowsPerPage: 3,
+                weekPlanLayout: 'calendar',
+                weekCalendarSlots: [4, 2, 4, 12],
+                showDetailSidebarDesktop: null,
+                showDetailSidebarMobile: null,
+                pinnedSections: [],
+                sectionColors: {},
+            },
+        };
+
+        migrateSettings(settings);
+
+        expect(settings.documents['day-plan.md'].mandalaView).toMatchObject({
+            weekPlanLayout: 'calendar',
+            weekCalendarSlots: [2, 4],
+        });
+    });
+
     test('migrates legacy grid orientation into selected layout id', () => {
         const settings = DEFAULT_SETTINGS() as SettingsWithLegacySidebar & {
             view: Settings['view'] & {

@@ -18,6 +18,7 @@ import {
     normalizeMandalaCustomLayouts,
     resolveMandalaLayoutId,
 } from 'src/mandala-display/logic/grid-layout';
+import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
 
 const VALID_GRID_ORIENTATIONS = new Set([
     'clockwise',
@@ -172,6 +173,20 @@ export const migrateSettings = (settings: Settings | Settings_0_5_4) => {
                         typeof mandalaViewRaw.subgridTheme === 'string'
                             ? mandalaViewRaw.subgridTheme
                             : null,
+                    ...(mandalaViewRaw.weekPlanLayout === 'grid' ||
+                    mandalaViewRaw.weekPlanLayout === 'calendar'
+                        ? { weekPlanLayout: mandalaViewRaw.weekPlanLayout }
+                        : {}),
+                    ...(Array.isArray(mandalaViewRaw.weekCalendarSlots)
+                        ? {
+                              weekCalendarSlots: normalizeWeekPlanCalendarSlots(
+                                  mandalaViewRaw.weekCalendarSlots.filter(
+                                      (slot): slot is number =>
+                                          typeof slot === 'number',
+                                  ),
+                              ),
+                          }
+                        : {}),
                     nx9RowsPerPage:
                         typeof mandalaViewRaw.nx9RowsPerPage === 'number' &&
                         Number.isInteger(mandalaViewRaw.nx9RowsPerPage) &&

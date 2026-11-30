@@ -1,7 +1,9 @@
 import {
     captureMandalaUiState,
+    getPersistedMandalaWeekPlanState,
     getCurrentMandalaLayoutId as resolveCurrentMandalaLayoutId,
     persistCurrentMandalaViewState,
+    restoreMandalaWeekPlanState,
     restoreMandalaUiState,
 } from 'src/mandala-settings/state/current-file/mandala-view-state';
 import { DEFAULT_NX9_ROWS_PER_PAGE } from 'src/mandala-settings/state/settings-type';
@@ -27,7 +29,9 @@ export const getCurrentNx9RowsPerPage = (
     settings = view.plugin.settings.getValue(),
 ) => {
     const path = view.getCurrentFilePath();
-    const value = path ? settings.documents[path]?.mandalaView?.nx9RowsPerPage : null;
+    const value = path
+        ? settings.documents[path]?.mandalaView?.nx9RowsPerPage
+        : null;
     return typeof value === 'number' && Number.isInteger(value) && value >= 1
         ? value
         : DEFAULT_NX9_ROWS_PER_PAGE;
@@ -59,7 +63,10 @@ export const persistMandalaUiState = (
     path: string,
     mandalaUiStateByPath: Map<string, ReturnType<typeof captureMandalaUiState>>,
 ) => {
-    mandalaUiStateByPath.set(path, captureMandalaUiState(view.viewStore.getValue()));
+    mandalaUiStateByPath.set(
+        path,
+        captureMandalaUiState(view.viewStore.getValue()),
+    );
     persistCurrentMandalaViewState(view, { explicitPath: path });
 };
 
@@ -69,9 +76,40 @@ export const restoreCachedMandalaUiState = (
     mandalaUiStateByPath: Map<string, ReturnType<typeof captureMandalaUiState>>,
     fallbackSubgridTheme = '1',
 ) => {
-    restoreMandalaUiState(
-        view,
-        mandalaUiStateByPath.get(path),
-        fallbackSubgridTheme,
-    );
+    const cachedState = mandalaUiStateByPath.get(path);
+    const persistedWeekPlanState = getPersistedMandalaWeekPlanState(view, path);
+    const nextState = cachedState
+        ? {
+              ...cachedState,
+              weekPlanLayout:
+                  cachedState.weekPlanLayout ??
+                  persistedWeekPlanState.weekPlanLayout,
+              weekCalendarSlots:
+                  cachedState.weekCalendarSlots ??
+                  persistedWeekPlanState.weekCalendarSlots,
+          }
+        : {
+              subgridTheme: fallbackSubgridTheme,
+              focusTarget: null,
+              weekAnchorDate: null,
+              ...persistedWeekPlanState,
+          };
+    restoreMandalaUiState(view, nextState, fallbackSubgridTheme);
+};
+
+export const restoreCachedMandalaWeekPlanState = (
+    view: MandalaView,
+    path: string,
+    mandalaUiStateByPath: Map<string, ReturnType<typeof captureMandalaUiState>>,
+) => {
+    const cachedState = mandalaUiStateByPath.get(path);
+    const persistedWeekPlanState = getPersistedMandalaWeekPlanState(view, path);
+    restoreMandalaWeekPlanState(view, {
+        weekPlanLayout:
+            cachedState?.weekPlanLayout ??
+            persistedWeekPlanState.weekPlanLayout,
+        weekCalendarSlots:
+            cachedState?.weekCalendarSlots ??
+            persistedWeekPlanState.weekCalendarSlots,
+    });
 };

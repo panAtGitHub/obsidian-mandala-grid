@@ -16,10 +16,13 @@ vi.mock('src/mandala-settings/state/current-file/mandala-view-state', () => ({
     persistCurrentMandalaViewState: mocks.persistCurrentMandalaViewState,
 }));
 
-vi.mock('src/stores/view/subscriptions/actions/persist-active-node-in-plugin-settings', () => ({
-    persistActiveNodeInPluginSettings:
-        mocks.persistActiveNodeInPluginSettings,
-}));
+vi.mock(
+    'src/stores/view/subscriptions/actions/persist-active-node-in-plugin-settings',
+    () => ({
+        persistActiveNodeInPluginSettings:
+            mocks.persistActiveNodeInPluginSettings,
+    }),
+);
 
 vi.mock('src/stores/view/subscriptions/actions/update-search-results', () => ({
     updateSearchResults: mocks.updateSearchResults,
@@ -106,6 +109,18 @@ describe('onViewStateUpdate', () => {
 
         expect(mocks.persistCurrentMandalaViewState).not.toHaveBeenCalled();
         expect(mocks.updateSearchResults).toHaveBeenCalledWith(view);
+    });
+
+    it('persists day-plan week presentation changes', () => {
+        const view = createView();
+        const action: ViewStoreAction = {
+            type: 'view/mandala/week-layout/set',
+            payload: { layout: 'calendar' },
+        };
+
+        onViewStateUpdate(view, action, createLocalState());
+
+        expect(mocks.persistCurrentMandalaViewState).toHaveBeenCalledWith(view);
     });
 
     it('skips document persistence for restore-only sidebar sync actions', () => {

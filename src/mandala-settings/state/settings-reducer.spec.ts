@@ -158,6 +158,29 @@ describe('settingsReducer custom grid layouts', () => {
         });
     });
 
+    test('persists day-plan week presentation per document', () => {
+        const settings = DEFAULT_SETTINGS();
+
+        settingsReducer(settings, {
+            type: 'settings/documents/persist-mandala-view-state',
+            payload: {
+                path: 'day-plan.md',
+                gridOrientation: 'left-to-right',
+                selectedLayoutId: 'builtin:left-to-right',
+                lastActiveSection: '2',
+                subgridTheme: '2',
+                nx9RowsPerPage: 3,
+                weekPlanLayout: 'calendar',
+                weekCalendarSlots: [4, 2, 4],
+            },
+        });
+
+        expect(settings.documents['day-plan.md']?.mandalaView).toMatchObject({
+            weekPlanLayout: 'calendar',
+            weekCalendarSlots: [2, 4],
+        });
+    });
+
     test('persists detail sidebar visibility independently per platform', () => {
         const settings = DEFAULT_SETTINGS();
 
