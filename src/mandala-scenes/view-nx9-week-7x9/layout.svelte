@@ -270,7 +270,7 @@
         display: inline-block;
         margin-right: 4px;
         color: var(--text-accent);
-        font-size: 1em;
+        font-size: 3em;
         vertical-align: 0.08em;
     }
 
