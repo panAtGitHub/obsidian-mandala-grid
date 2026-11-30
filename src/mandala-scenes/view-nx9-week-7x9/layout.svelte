@@ -104,7 +104,10 @@
             {/each}
 
             {#if (calendarSlots ?? []).length === 0}
-                <div class="week-calendar-empty" style="grid-column: 1 / -1;">
+                <div
+                    class="week-calendar-empty mandala-card-grid__empty"
+                    style="grid-column: 1 / -1;"
+                >
                     {tx('请选择要显示的行')}
                 </div>
             {:else}
@@ -270,26 +273,15 @@
     }
 
     .week-calendar-cell {
-        min-height: 0;
         overflow: hidden;
     }
 
     .week-calendar-empty {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text-muted);
         font-size: var(--font-ui-small);
     }
 
     .nx9-cell--desktop-card {
         --mandala-card-font-size: var(--nx9-font-size);
-    }
-
-    .week-calendar-cell :global(.mandala-card),
-    .week-calendar-cell :global(.mandala-card__body) {
-        height: 100%;
-        min-height: 0;
     }
 
     .nx9-cell.is-clickable,

@@ -48,7 +48,6 @@
         getDefaultWeekAnchorDate,
         resolveWeekPlanStart,
     } from 'src/mandala-display/logic/week-plan-context';
-    import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
 
     const view = getView();
     const mode = MandalaModeStore(view);
@@ -166,7 +165,7 @@
         view.viewStore.dispatch({
             type: 'view/mandala/week-calendar-slots/set',
             payload: {
-                slots: normalizeWeekPlanCalendarSlots(slots),
+                slots,
             },
         });
     };
