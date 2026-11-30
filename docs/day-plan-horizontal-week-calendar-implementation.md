@@ -98,8 +98,7 @@
 3. 现有周坐标的 `row` 表示一周中的日期索引，`col` 表示槽位索引。保留这两个值作为卡片身份和交互坐标。横向 CSS 的列是原 `row`，横向 CSS 的行是在已选槽位中的顺序。CSS 位置和点击传给 `setActiveCellNx9Week7x9()` 的值须分别处理。例如 `[2, 4]` 时，第 2 条内容行的星期二取原坐标 `{ row: 1, col: 4 }`，在示意周对应 `335.4`。勾选中心格后原坐标依然相同。
 4. 样式放在日计划周组件中。日期头和内容共用同一 CSS 网格，只保留周一至周日七列并均分当前可用宽度，不新增左侧行名列，也不让整块网格横向滚动；section 标题继续由卡片自身展示。用 Obsidian 主题变量处理今天、周末、边框和正文，周末列可以轻微降视觉权重。用可访问名称表达今天和占位，不能只靠颜色。长 Markdown 和有侧栏时验证日期仍对齐。
 5. 已有节点直接复用 [MandalaCard](../src/mandala-cell/view/components/mandala-card.svelte) 的卡片输入和现有主题。显示行菜单仍来自模板，格内保留原子格 Markdown，包括已有标题；不再重复渲染左侧行名列。空节点给出空格区域，不用待办演示文字替代真实内容。新布局可用 date + slot 的稳定 DOM key。占位判断用 `isPlaceholder`，占位卡片的 key 或 synthetic section 不能拿去查找或创建节点。
-6. 中心格行的主预览隐藏能确认是插件管理的当日标题。优先复用 [getDayPlanTitlePrefix](../src/mandala-display/logic/day-plan-body.ts)，以当前 section 和当前文件识别首标题。若该 helper 不能识别自定义标题顺序，可用 [buildCenterDateHeading](../src/mandala-display/logic/day-plan.ts) 与该日的生效标题模板做**首个非空行的精确比对**。两者都无法确认时保留全文。只对展示用的字符串切掉已识别前缀，标题以下的用户内容不处理。
-7. 中心格预览如需接线，用周模块内的局部预览 action 包装 [createMarkdownPreviewAction](../src/view/actions/markdown-preview/markdown-preview-action.ts) 及它的已提交内容来源 `contentStore`。可在 `MandalaCard → CardMainContent → Content` 透传一个可省略的预览 action，只有横向周历中心格传入。默认 action、原始内容读取和编辑器输入继续原样使用。保留现有 Markdown 渲染、链接、订阅清理及节点变化更新。避免在 DOM 上无条件隐藏第一个标题，空中心格可能以用户自己的标题开头。
+6. 横向周历不对任何编号格的标题或正文做额外裁剪。`MandalaCard → CardMainContent → Content` 沿用原有内容渲染、链接、订阅清理及节点变化更新；卡片原本显示什么，横向周历就显示什么。
 
 映射对照可直接用于用例。
 

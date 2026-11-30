@@ -129,7 +129,6 @@ export type Nx9WeekSceneProjectionProps = {
         gridStyle: ResolvedGridStyle;
         themeSnapshot: MandalaThemeSnapshot;
         weekContext?: WeekPlanContext;
-        dayPlan?: DayPlanFrontmatter | null;
         layout?: WeekPlanLayout;
         calendarSlots?: number[];
     };

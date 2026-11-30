@@ -51,7 +51,6 @@ export const buildNx9WeekSceneProjectionProps = ({
             gridStyle,
             themeSnapshot,
             weekContext,
-            dayPlan: weekContext.dayPlan,
             layout,
             calendarSlots,
         },

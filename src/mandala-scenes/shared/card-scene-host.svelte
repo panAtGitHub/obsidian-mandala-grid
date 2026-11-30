@@ -26,7 +26,6 @@
                     gridStyle: projection.props.layoutMeta.gridStyle,
                     themeSnapshot: projection.props.layoutMeta.themeSnapshot,
                     weekContext: projection.props.layoutMeta.weekContext,
-                    dayPlan: projection.props.layoutMeta.dayPlan,
                     layout: projection.props.layoutMeta.layout,
                     calendarSlots: projection.props.layoutMeta.calendarSlots,
                 }

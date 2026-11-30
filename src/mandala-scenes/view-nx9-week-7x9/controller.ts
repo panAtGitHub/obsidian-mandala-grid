@@ -133,7 +133,6 @@ export const createNx9WeekController = (): SceneController => {
                     gridStyle: context.gridStyles.week,
                     themeSnapshot: context.sceneThemeSnapshot,
                     weekContext: context.weekContext,
-                    dayPlan: context.dayPlan,
                     layout: context.ui.weekPlanLayout,
                     calendarSlots: context.ui.weekCalendarSlots,
                 },

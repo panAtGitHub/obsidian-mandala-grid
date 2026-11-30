@@ -1,11 +1,7 @@
 <script lang="ts">
     import MandalaCard from 'src/mandala-cell/view/components/mandala-card.svelte';
     import type { MandalaThemeSnapshot } from 'src/mandala-cell/model/card-view-model';
-    import {
-        getChineseFullWeekdayLabel,
-        type DayPlanFrontmatter,
-    } from 'src/mandala-display/logic/day-plan';
-    import { getDayPlanTitlePrefix } from 'src/mandala-display/logic/day-plan-body';
+    import { getChineseFullWeekdayLabel } from 'src/mandala-display/logic/day-plan';
     import { tx } from 'src/lang/translate';
     import type { WeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
     import {
@@ -29,7 +25,6 @@
         activeThemeUnderlayColor: '',
     };
     export let weekContext: WeekPlanContext | undefined = undefined;
-    export let dayPlan: DayPlanFrontmatter | null | undefined = null;
     export let layout: WeekPlanLayout | undefined = 'grid';
     export let calendarSlots: number[] | undefined = [];
 
@@ -69,19 +64,6 @@
               .filter((item): item is CalendarCell => item !== null)
         : [];
     $: calendarRowCount = Math.max(calendarSlots?.length ?? 0, 1);
-    const shouldHideManagedTitle = (cell: Nx9WeekCellViewModel) => {
-        if (cell.col !== 0 || !cell.nodeId || !cell.section || !dayPlan) {
-            return false;
-        }
-        const content =
-            view.documentStore.getValue().document.content[cell.nodeId]
-                ?.content;
-        return (
-            content !== undefined &&
-            getDayPlanTitlePrefix(dayPlan, cell.section, content) !== null
-        );
-    };
-
     const getDateLabel = (date: string) => date.slice(5).replace('-', '/');
 
     const getDateAriaLabel = (weekRow: { date: string; inPlanYear: boolean }) =>
@@ -154,9 +136,6 @@
                                 viewModel={item.cell.cardViewModel}
                                 uiState={item.cell.cardUiState}
                                 {themeSnapshot}
-                                hideManagedDayPlanTitle={shouldHideManagedTitle(
-                                    item.cell,
-                                )}
                             />
                         {:else}
                             <div class="mandala-card-grid__empty">
@@ -237,6 +216,7 @@
     .week-calendar-grid {
         display: grid;
         width: 100%;
+        height: 100%;
         min-width: 0;
         grid-template-columns: repeat(7, minmax(0, 1fr));
         grid-template-rows: 52px repeat(
