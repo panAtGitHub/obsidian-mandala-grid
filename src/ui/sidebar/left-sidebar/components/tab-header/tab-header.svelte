@@ -8,7 +8,7 @@
 </script>
 
 <div
-    class="sidebar-tabs-header"
+    class="sidebar-mode-switch"
     role="tablist"
     aria-label={`${tx('格子')} / ${tx('搜索')}`}
 >
@@ -29,33 +29,34 @@
 </div>
 
 <style>
-    .sidebar-tabs-header {
+    .sidebar-mode-switch {
         position: absolute;
         top: 18px;
         right: 8px;
         z-index: 1;
         display: flex;
         align-items: center;
-        justify-content: flex-end;
-        gap: 4px;
-
-        width: auto;
+        gap: 0;
+        width: fit-content;
         box-sizing: border-box;
-        height: 30px;
-        padding: 0;
+        padding: 2px;
+        border: 1px solid var(--background-modifier-border);
+        border-radius: 999px;
+        background: var(--background-secondary);
     }
 
-    .sidebar-tabs-header button {
-        border: 1px solid var(--background-modifier-border);
-        border-radius: 6px;
-        background: var(--background-primary);
+    .sidebar-mode-switch button {
+        min-width: 42px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
         color: var(--text-muted);
-        padding: 4px 9px;
+        padding: 4px 10px;
         cursor: pointer;
     }
 
-    .sidebar-tabs-header button.active {
-        border-color: var(--interactive-accent);
-        color: var(--interactive-accent);
+    .sidebar-mode-switch button.active {
+        background: var(--interactive-accent);
+        color: var(--text-on-accent);
     }
 </style>

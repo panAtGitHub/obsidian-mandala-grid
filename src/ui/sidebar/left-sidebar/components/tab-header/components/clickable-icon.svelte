@@ -22,18 +22,18 @@
     }
 
     :global(.theme-dark) {
-        & .mandala-view .sidebar-tabs-header .clickable-icon {
+        & .mandala-view .sidebar-mode-switch .clickable-icon {
             color: var(--color-base-60);
         }
-        & .mandala-view .sidebar-tabs-header .clickable-icon:active {
+        & .mandala-view .sidebar-mode-switch .clickable-icon:active {
             color: var(--icon-color-active);
         }
     }
     :global(.theme-light) {
-        & .mandala-view .sidebar-tabs-header .clickable-icon {
+        & .mandala-view .sidebar-mode-switch .clickable-icon {
             color: var(--color-base-10);
         }
-        & .mandala-view .sidebar-tabs-header .clickable-icon:active {
+        & .mandala-view .sidebar-mode-switch .clickable-icon:active {
             color: var(--color-base-10);
         }
     }

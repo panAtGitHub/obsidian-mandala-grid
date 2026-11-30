@@ -86,8 +86,6 @@
         view.viewStore,
         (state) => state.ui.leftSidebarMode,
     );
-    let mode: SidebarMode = 'cards';
-    $: mode = $sidebarMode;
     const setMode = (nextMode: SidebarMode) => {
         view.viewStore.dispatch({
             type: 'view/left-sidebar/set-mode',
@@ -104,13 +102,15 @@
     class:is-open={animatedSidebarWidth > 0}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
 >
-    <TabHeader {mode} onChange={setMode} />
+    <TabHeader mode={$sidebarMode} onChange={setMode} />
     <div class="resizer" on:mousedown={onStartResize}></div>
-    {#if mode === 'cards'}
-        <PinnedCards />
-    {:else}
-        <SavedSearches />
-    {/if}
+    {#key $sidebarMode}
+        {#if $sidebarMode === 'cards'}
+            <PinnedCards />
+        {:else}
+            <SavedSearches />
+        {/if}
+    {/key}
 </div>
 
 <style>
