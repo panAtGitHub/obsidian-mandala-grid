@@ -298,7 +298,7 @@
         align-items: stretch;
         gap: 8px;
         flex: 1 1 auto;
-        padding: 8px 8px 10px;
+        padding: 0 8px 10px;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
     }
