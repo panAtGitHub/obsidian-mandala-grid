@@ -69,12 +69,6 @@
               .filter((item): item is CalendarCell => item !== null)
         : [];
     $: calendarRowCount = Math.max(calendarSlots?.length ?? 0, 1);
-    const getSlotLabel = (slot: number) => {
-        const key = slot === 0 ? 'x' : `x.${slot}`;
-        const title = dayPlan?.slots[String(slot)]?.trim();
-        return title ? `${key} ${title}` : key;
-    };
-
     const shouldHideManagedTitle = (cell: Nx9WeekCellViewModel) => {
         if (cell.col !== 0 || !cell.nodeId || !cell.section || !dayPlan) {
             return false;
@@ -110,14 +104,13 @@
             class:is-compact={gridStyle.compactMode}
             style={`--week-calendar-row-count: ${calendarRowCount}; --nx9-font-size: var(--mandala-font-7x9, var(--mandala-font-3x3));`}
         >
-            <div class="week-calendar-corner" aria-hidden="true"></div>
             {#each weekContext?.rows ?? [] as weekRow, dayIndex (weekRow.date)}
                 <div
                     class="week-calendar-day-header"
                     class:is-today={weekRow.date === todayDate}
                     class:is-outside-year={!weekRow.inPlanYear}
                     aria-label={getDateAriaLabel(weekRow)}
-                    style={`grid-column: ${dayIndex + 2}; grid-row: 1;`}
+                    style={`grid-column: ${dayIndex + 1}; grid-row: 1;`}
                 >
                     <span>{tx(getChineseFullWeekdayLabel(weekRow.date))}</span>
                     <time datetime={weekRow.date}>
@@ -133,15 +126,6 @@
                     {tx('请选择要显示的行')}
                 </div>
             {:else}
-                {#each calendarSlots ?? [] as slot, rowIndex (slot)}
-                    <div
-                        class="week-calendar-row-label"
-                        style={`grid-column: 1; grid-row: ${rowIndex + 2};`}
-                    >
-                        {getSlotLabel(slot)}
-                    </div>
-                {/each}
-
                 {#each calendarCells as item (`${item.cell.key}:${item.rowIndex}`)}
                     <div
                         class="week-calendar-cell mandala-cell mandala-card-grid__cell"
@@ -156,14 +140,13 @@
                             !item.cell.isPlaceholder}
                         class:is-placeholder={item.cell.isPlaceholder}
                         class:is-top-edge={item.rowIndex === 0}
-                        class:is-bottom-edge={
-                            item.rowIndex === (calendarSlots ?? []).length - 1
-                        }
+                        class:is-bottom-edge={item.rowIndex ===
+                            (calendarSlots ?? []).length - 1}
                         class:is-left-edge={item.dayIndex === 0}
                         class:is-right-edge={item.dayIndex === 6}
                         class:is-active-cell={item.cell.isActiveCell}
                         class:is-active-node={item.cell.isActiveNode}
-                        style={`grid-column: ${item.dayIndex + 2}; grid-row: ${item.rowIndex + 2};`}
+                        style={`grid-column: ${item.dayIndex + 1}; grid-row: ${item.rowIndex + 2};`}
                         on:click|capture={() => handleCellClick(item.cell)}
                     >
                         {#if item.cell.cardViewModel}
@@ -248,32 +231,29 @@
         min-height: 0;
         width: 100%;
         height: 100%;
-        overflow: auto;
+        overflow: hidden;
     }
 
     .week-calendar-grid {
         display: grid;
-        grid-template-columns: minmax(176px, 1fr) repeat(7, minmax(180px, 1fr));
+        width: 100%;
+        min-width: 0;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         grid-template-rows: 52px repeat(
                 var(--week-calendar-row-count),
                 minmax(0, 1fr)
             );
-        min-width: 1410px;
         min-height: 100%;
         align-items: stretch;
     }
 
-    .week-calendar-corner,
     .week-calendar-day-header,
-    .week-calendar-row-label,
     .week-calendar-empty {
         min-width: 0;
         box-sizing: border-box;
     }
 
-    .week-calendar-corner,
-    .week-calendar-day-header,
-    .week-calendar-row-label {
+    .week-calendar-day-header {
         border-radius: 8px;
         background: color-mix(
             in srgb,
@@ -307,17 +287,6 @@
 
     .week-calendar-day-header.is-outside-year {
         opacity: 0.55;
-    }
-
-    .week-calendar-row-label {
-        display: flex;
-        align-items: flex-start;
-        padding: 10px 12px;
-        color: var(--text-muted);
-        font-size: var(--font-ui-small);
-        line-height: 1.3;
-        overflow: hidden;
-        overflow-wrap: anywhere;
     }
 
     .week-calendar-cell {
