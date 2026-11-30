@@ -9,6 +9,7 @@ type DispatchMock = ReturnType<typeof vi.fn<[unknown], void>>;
 type ViewStub = {
     mandalaWeekAnchorDate: string | null;
     viewStore: {
+        getValue: () => { document: { editing: { activeNodeId: string } } };
         dispatch: DispatchMock;
     };
 };
@@ -19,6 +20,9 @@ describe('navigateMandalaWeek', () => {
         const view = {
             mandalaWeekAnchorDate: '2026-04-24',
             viewStore: {
+                getValue: () => ({
+                    document: { editing: { activeNodeId: '' } },
+                }),
                 dispatch,
             },
         } satisfies ViewStub;
@@ -41,12 +45,18 @@ describe('navigateMandalaWeek', () => {
         const prevView = {
             mandalaWeekAnchorDate: '2026-04-24',
             viewStore: {
+                getValue: () => ({
+                    document: { editing: { activeNodeId: '' } },
+                }),
                 dispatch: prevDispatch,
             },
         } satisfies ViewStub;
         const nextView = {
             mandalaWeekAnchorDate: '2026-04-24',
             viewStore: {
+                getValue: () => ({
+                    document: { editing: { activeNodeId: '' } },
+                }),
                 dispatch: nextDispatch,
             },
         } satisfies ViewStub;
@@ -69,6 +79,9 @@ describe('navigateMandalaWeek', () => {
         const view = {
             mandalaWeekAnchorDate: null,
             viewStore: {
+                getValue: () => ({
+                    document: { editing: { activeNodeId: '' } },
+                }),
                 dispatch,
             },
         } satisfies ViewStub;

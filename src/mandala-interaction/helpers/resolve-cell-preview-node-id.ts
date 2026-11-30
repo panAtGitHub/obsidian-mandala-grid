@@ -4,6 +4,7 @@ import { resolveNx9Context } from 'src/mandala-scenes/view-nx9/context';
 import { sectionAtCell9x9 } from 'src/mandala-display/logic/mandala-grid';
 import { resolveWeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
 import type { Content } from 'src/mandala-document/state/document-state-type';
+import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 
 type CustomLayout = {
     id: string;
@@ -27,6 +28,8 @@ export type ResolveCellPreviewNodeIdArgs = {
     frontmatter: string;
     weekAnchorDate: string | null;
     weekStart: 'monday' | 'sunday';
+    weekPlanLayout?: WeekPlanLayout;
+    weekCalendarSlots?: readonly number[];
 };
 
 export const resolveCellPreviewNodeId = (
@@ -48,6 +51,8 @@ export const resolveCellPreviewNodeId = (
         frontmatter,
         weekAnchorDate,
         weekStart,
+        weekPlanLayout = 'grid',
+        weekCalendarSlots,
     } = args;
 
     if (mode === '3x3') {
@@ -85,6 +90,13 @@ export const resolveCellPreviewNodeId = (
     }
 
     if (mode === 'nx9' && variant === 'week-7x9' && activeCellNx9) {
+        if (
+            weekPlanLayout === 'calendar' &&
+            weekCalendarSlots &&
+            !weekCalendarSlots.includes(activeCellNx9.col)
+        ) {
+            return null;
+        }
         const weekContext = resolveWeekPlanContext({
             frontmatter,
             anchorDate: weekAnchorDate,
@@ -95,10 +107,19 @@ export const resolveCellPreviewNodeId = (
             activeCellNx9.col,
         );
         const nodeId = section ? sectionIdMap[section] : null;
-        return nodeId || activeNodeId || null;
+        return weekPlanLayout === 'calendar'
+            ? nodeId || null
+            : nodeId || activeNodeId || null;
     }
 
     if (mode === 'nx9' && variant === 'week-7x9' && activeCellWeek7x9) {
+        if (
+            weekPlanLayout === 'calendar' &&
+            weekCalendarSlots &&
+            !weekCalendarSlots.includes(activeCellWeek7x9.col)
+        ) {
+            return null;
+        }
         const weekContext = resolveWeekPlanContext({
             frontmatter,
             anchorDate: weekAnchorDate,
@@ -109,8 +130,17 @@ export const resolveCellPreviewNodeId = (
             activeCellWeek7x9.col,
         );
         const nodeId = section ? sectionIdMap[section] : null;
-        return nodeId || activeNodeId || null;
+        return weekPlanLayout === 'calendar'
+            ? nodeId || null
+            : nodeId || activeNodeId || null;
     }
 
+    if (
+        mode === 'nx9' &&
+        variant === 'week-7x9' &&
+        weekPlanLayout === 'calendar'
+    ) {
+        return null;
+    }
     return activeNodeId || null;
 };

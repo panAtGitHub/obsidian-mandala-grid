@@ -1,16 +1,22 @@
 <script lang="ts">
     import { tx } from 'src/lang/translate';
+    import { Menu } from 'obsidian';
     import {
         CalendarDays,
         ChevronLeft,
         ChevronRight,
+        Columns3,
         Grid2x2,
         Grid3x3,
+        ListFilter,
         Type,
     } from 'lucide-svelte';
     import { derived } from 'src/shared/store/derived';
     import { openNx9RowsPerPageModal } from 'src/obsidian/modals/nx9-rows-per-page-modal';
-    import { getWeekIndexInPlanYear } from 'src/mandala-display/logic/day-plan';
+    import {
+        getWeekIndexInPlanYear,
+        parseDayPlanFrontmatter,
+    } from 'src/mandala-display/logic/day-plan';
     import {
         resolveMandalaSceneKey,
         type MandalaSceneKey,
@@ -27,12 +33,22 @@
     import { resolveNx9Context } from 'src/mandala-scenes/view-nx9/context';
     import {
         getMandalaActiveCellNx9,
+        getMandalaActiveCellWeek7x9,
+        getMandalaWeekCalendarSlots,
         getMandalaWeekAnchorDate,
+        getMandalaWeekPlanLayout,
     } from 'src/mandala-scenes/shared/scene-runtime';
     import {
         navigateMandalaWeek,
         setMandalaWeekAnchorDate,
     } from 'src/view/helpers/navigate-mandala-week';
+    import { closeCellPreviewDialog } from 'src/mandala-interaction/helpers/cell-preview-dialog';
+    import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
+    import {
+        getDefaultWeekAnchorDate,
+        resolveWeekPlanStart,
+    } from 'src/mandala-display/logic/week-plan-context';
+    import { normalizeWeekPlanCalendarSlots } from 'src/stores/view/view-state-type';
 
     const view = getView();
     const mode = MandalaModeStore(view);
@@ -50,6 +66,15 @@
     );
     const activeCellNx9 = derived(view.viewStore, (state) =>
         getMandalaActiveCellNx9(state),
+    );
+    const activeCellWeek7x9 = derived(view.viewStore, (state) =>
+        getMandalaActiveCellWeek7x9(state),
+    );
+    const weekPlanLayout = derived(view.viewStore, (state) =>
+        getMandalaWeekPlanLayout(state),
+    );
+    const weekCalendarSlots = derived(view.viewStore, (state) =>
+        getMandalaWeekCalendarSlots(state),
     );
     let sceneKey: MandalaSceneKey = {
         viewKind: '3x3',
@@ -78,8 +103,15 @@
             : null;
     $: currentWeekLabel =
         $weekAnchorDate && sceneKey.variant === 'week-7x9'
-            ? tx('第{0}周', getWeekIndexInPlanYear($weekAnchorDate, $weekStart))
+            ? tx(
+                  '第{0}周',
+                  getWeekIndexInPlanYear(
+                      $weekAnchorDate,
+                      resolveWeekPlanStart($weekPlanLayout, $weekStart),
+                  ),
+              )
             : tx('本周');
+    $: dayPlan = parseDayPlanFrontmatter($documentState.file.frontmatter);
 
     const toggleMandalaMode = () => {
         view.cycleMandalaMode();
@@ -100,7 +132,69 @@
     };
 
     const goToThisWeek = () => {
-        setMandalaWeekAnchorDate(view, new Date().toISOString().slice(0, 10));
+        setMandalaWeekAnchorDate(view, getDefaultWeekAnchorDate());
+    };
+
+    const toggleWeekLayout = () => {
+        closeNodeEditor(view);
+        closeCellPreviewDialog(view);
+        view.viewStore.dispatch({
+            type: 'view/mandala/week-layout/set',
+            payload: {
+                layout: $weekPlanLayout === 'calendar' ? 'grid' : 'calendar',
+            },
+        });
+        view.materializeWeekPlanWorkingSet?.();
+    };
+
+    const toggleCalendarSlot = (slot: number) => {
+        const slots = $weekCalendarSlots.includes(slot)
+            ? $weekCalendarSlots.filter((value) => value !== slot)
+            : [...$weekCalendarSlots, slot];
+        if (
+            !slots.includes(slot) &&
+            $activeCellWeek7x9 &&
+            $activeCellWeek7x9.col === slot
+        ) {
+            closeNodeEditor(view);
+            view.viewStore.dispatch({
+                type: 'view/mandala/week-active-cell/set',
+                payload: { cell: null },
+            });
+        }
+        closeCellPreviewDialog(view);
+        view.viewStore.dispatch({
+            type: 'view/mandala/week-calendar-slots/set',
+            payload: {
+                slots: normalizeWeekPlanCalendarSlots(slots),
+            },
+        });
+    };
+
+    const showCalendarSlotsMenu = (event: MouseEvent) => {
+        const menu = new Menu();
+        const slots = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        for (const slot of slots) {
+            const title =
+                slot === 0 ? tx('中心格') : dayPlan?.slots[String(slot)] ?? '';
+            const label = slot === 0 ? 'x' : `x.${slot}`;
+            menu.addItem((item) => {
+                item.setTitle(title ? `${label} ${title}` : label);
+                item.setChecked($weekCalendarSlots.includes(slot));
+                item.onClick(() => toggleCalendarSlot(slot));
+            });
+        }
+        const button = event.currentTarget;
+        if (button instanceof HTMLElement) {
+            const rect = button.getBoundingClientRect();
+            menu.showAtPosition({
+                x: rect.left,
+                y: rect.bottom,
+                width: rect.width,
+            });
+        } else {
+            menu.showAtMouseEvent(event);
+        }
     };
 
     const goToPreviousNx9Page = () => {
@@ -157,7 +251,7 @@
                 <Grid2x2 class="svg-icon" size="18" />
             {/if}
         </Button>
-        {#if $mode === 'nx9' && sceneKey.variant === 'week-7x9'}
+        {#if $mode === 'nx9' && canUseNx9Mode && sceneKey.variant === 'week-7x9'}
             <div class="week-nav-group">
                 <Button
                     classes="topbar-button"
@@ -186,6 +280,27 @@
                 >
                     <ChevronRight class="svg-icon" size="18" />
                 </Button>
+                <Button
+                    active={$weekPlanLayout === 'calendar'}
+                    classes="topbar-button"
+                    label={$weekPlanLayout === 'calendar'
+                        ? tx('切换到 7×9')
+                        : tx('切换到横向周历')}
+                    on:click={toggleWeekLayout}
+                    tooltipPosition="bottom"
+                >
+                    <Columns3 class="svg-icon" size="18" />
+                </Button>
+                {#if $weekPlanLayout === 'calendar'}
+                    <Button
+                        classes="topbar-button"
+                        label={tx('显示行')}
+                        on:click={showCalendarSlotsMenu}
+                        tooltipPosition="bottom"
+                    >
+                        <ListFilter class="svg-icon" size="18" />
+                    </Button>
+                {/if}
             </div>
         {:else if $mode === 'nx9'}
             <div class="week-nav-group">

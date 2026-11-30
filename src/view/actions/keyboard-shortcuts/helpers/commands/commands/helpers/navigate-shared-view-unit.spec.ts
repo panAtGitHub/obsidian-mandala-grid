@@ -21,6 +21,7 @@ type ViewStub = {
     focusNx9Page: ReturnType<typeof vi.fn>;
     mandalaWeekAnchorDate: string | null;
     viewStore: {
+        getValue: () => { document: { editing: { activeNodeId: string } } };
         dispatch: ReturnType<typeof vi.fn>;
     };
 };
@@ -39,6 +40,9 @@ describe('navigateSharedViewUnit', () => {
             focusNx9Page: vi.fn(),
             mandalaWeekAnchorDate: weekAnchorDate,
             viewStore: {
+                getValue: () => ({
+                    document: { editing: { activeNodeId: '' } },
+                }),
                 dispatch: vi.fn(),
             },
         }) satisfies ViewStub;

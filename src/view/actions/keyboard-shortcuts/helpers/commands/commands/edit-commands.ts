@@ -7,7 +7,14 @@ import { sectionAtCell9x9 } from 'src/mandala-display/logic/mandala-grid';
 import { Platform } from 'obsidian';
 import { openNodeEditor } from 'src/mandala-interaction/helpers/open-node-editor';
 import { resolveNx9Context } from 'src/mandala-scenes/view-nx9/context';
-import { resolveWeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
+import {
+    resolveWeekPlanContext,
+    resolveWeekPlanStart,
+} from 'src/mandala-display/logic/week-plan-context';
+import {
+    getMandalaWeekCalendarSlots,
+    getMandalaWeekPlanLayout,
+} from 'src/mandala-scenes/shared/scene-runtime';
 import { toggleCellPreviewDialog } from 'src/mandala-interaction/helpers/cell-preview-dialog';
 import { ensureNodeForSection } from 'src/mandala-interaction/helpers/ensure-node-for-section';
 
@@ -40,6 +47,21 @@ export const editCommands = () => {
                 }
                 let showDetailSidebar = view.isMandalaDetailSidebarVisible();
                 let nodeId = view.viewStore.getValue().document.activeNode;
+                const weekLayout = getMandalaWeekPlanLayout(
+                    view.viewStore.getValue(),
+                );
+                const activeWeekCell =
+                    weekLayout === 'calendar'
+                        ? view.mandalaActiveCellWeek7x9
+                        : view.mandalaActiveCellNx9;
+                if (
+                    view.mandalaMode === 'nx9' &&
+                    view.isWeekPlanVariant() &&
+                    weekLayout === 'calendar' &&
+                    !activeWeekCell
+                ) {
+                    return;
+                }
                 if (view.mandalaMode === '9x9' && view.mandalaActiveCell9x9) {
                     const orientation = view.getCurrentMandalaLayoutId();
                     const activeSection =
@@ -72,29 +94,42 @@ export const editCommands = () => {
                 } else if (
                     view.mandalaMode === 'nx9' &&
                     view.isWeekPlanVariant() &&
-                    view.mandalaActiveCellNx9
+                    activeWeekCell
                 ) {
+                    if (
+                        weekLayout === 'calendar' &&
+                        !getMandalaWeekCalendarSlots(
+                            view.viewStore.getValue(),
+                        ).includes(activeWeekCell.col)
+                    ) {
+                        return;
+                    }
                     const weekContext = resolveWeekPlanContext({
                         frontmatter:
                             view.documentStore.getValue().file.frontmatter,
                         anchorDate: view.mandalaWeekAnchorDate,
-                        weekStart:
+                        weekStart: resolveWeekPlanStart(
+                            getMandalaWeekPlanLayout(view.viewStore.getValue()),
                             view.getEffectiveMandalaSettings().general
                                 .weekStart,
+                        ),
                     });
                     const section = weekContext.sectionForCell(
-                        view.mandalaActiveCellNx9.row,
-                        view.mandalaActiveCellNx9.col,
+                        activeWeekCell.row,
+                        activeWeekCell.col,
                     );
+                    if (!section && weekLayout === 'calendar') return;
                     if (section) {
                         const existing =
                             view.documentStore.getValue().sections.section_id[
                                 section
                             ];
-                        nodeId =
-                            existing ??
-                            ensureNodeForSection(view, section) ??
-                            nodeId;
+                        const resolvedNodeId =
+                            existing ?? ensureNodeForSection(view, section);
+                        if (!resolvedNodeId && weekLayout === 'calendar') {
+                            return;
+                        }
+                        nodeId = resolvedNodeId ?? nodeId;
                     }
                 } else if (
                     view.mandalaMode === 'nx9' &&

@@ -32,7 +32,10 @@
     import { selectedNodesSnapshotStore } from 'src/stores/view/derived/selected-nodes-store';
     import {
         getMandalaActiveCellNx9,
+        getMandalaActiveCellWeek7x9,
+        getMandalaWeekCalendarSlots,
         getMandalaWeekAnchorDate,
+        getMandalaWeekPlanLayout,
     } from 'src/mandala-scenes/shared/scene-runtime';
     import RootShell from 'src/mandala-scenes/shared/root-shell.svelte';
     import { createSceneRootController } from 'src/mandala-scenes/shared/root-controller';
@@ -92,6 +95,15 @@
     const nx9ActiveCell = derived(view.viewStore, (state) =>
         getMandalaActiveCellNx9(state),
     );
+    const weekActiveCell = derived(view.viewStore, (state) =>
+        getMandalaActiveCellWeek7x9(state),
+    );
+    const weekPlanLayout = derived(view.viewStore, (state) =>
+        getMandalaWeekPlanLayout(state),
+    );
+    const weekCalendarSlots = derived(view.viewStore, (state) =>
+        getMandalaWeekCalendarSlots(state),
+    );
     const swapState = derived(view.viewStore, (state) => state.ui.mandala.swap);
     const hasOpenOverlayModal = derived(view.viewStore, (state) => {
         const controls = state.ui.controls;
@@ -139,7 +151,14 @@
             showDetailSidebar: $showDetailSidebar,
             whiteThemeMode: $whiteThemeMode,
             subgridTheme: $subgridTheme,
-            nx9ActiveCell: $nx9ActiveCell,
+            nx9ActiveCell:
+                $mode === 'nx9' &&
+                view.isWeekPlanVariant() &&
+                $weekPlanLayout === 'calendar'
+                    ? $nx9ActiveCell ?? $weekActiveCell
+                    : $nx9ActiveCell,
+            weekPlanLayout: $weekPlanLayout,
+            weekCalendarSlots: $weekCalendarSlots,
             weekAnchorDate: $weekAnchorDate,
             selectedLayoutId: $selectedLayoutId,
             customLayouts: $customLayouts,

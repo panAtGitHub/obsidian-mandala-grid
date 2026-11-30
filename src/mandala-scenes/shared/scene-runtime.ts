@@ -4,6 +4,11 @@ import type {
 } from 'src/mandala-display/logic/mandala-profile';
 import type { Nx9ActiveCell } from 'src/mandala-scenes/view-nx9/context';
 import type { ViewState } from 'src/stores/view/view-state-type';
+import {
+    DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    normalizeWeekPlanCalendarSlots,
+    type WeekPlanLayout,
+} from 'src/stores/view/view-state-type';
 
 export type ActiveCell9x9 = { row: number; col: number } | null;
 export type ActiveCellWeek7x9 = { row: number; col: number } | null;
@@ -24,6 +29,11 @@ const getMandalaSceneState = (
             anchorDate:
                 viewState.ui.mandala.sceneState?.nx9?.weekPlan?.anchorDate ??
                 null,
+            layout:
+                viewState.ui.mandala.sceneState?.nx9?.weekPlan?.layout ??
+                'grid',
+            calendarSlots:
+                viewState.ui.mandala.sceneState?.nx9?.weekPlan?.calendarSlots,
         },
     },
 });
@@ -66,6 +76,16 @@ export const getMandalaActiveCellWeek7x9 = (
 
 export const getMandalaWeekAnchorDate = (viewState: ViewState): string | null =>
     getMandalaWeekPlanState(viewState).anchorDate;
+
+export const getMandalaWeekPlanLayout = (
+    viewState: ViewState,
+): WeekPlanLayout => getMandalaWeekPlanState(viewState).layout ?? 'grid';
+
+export const getMandalaWeekCalendarSlots = (viewState: ViewState): number[] =>
+    normalizeWeekPlanCalendarSlots(
+        viewState.ui.mandala.sceneState?.nx9?.weekPlan?.calendarSlots ??
+            DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    );
 
 const matchesSceneKey = (
     focusTarget: ViewState['ui']['mandala']['focusTarget'],

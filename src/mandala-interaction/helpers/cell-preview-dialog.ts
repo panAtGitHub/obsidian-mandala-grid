@@ -5,8 +5,11 @@ import {
     getMandalaActiveCell9x9,
     getMandalaActiveCellNx9,
     getMandalaActiveCellWeek7x9,
+    getMandalaWeekCalendarSlots,
     getMandalaWeekAnchorDate,
+    getMandalaWeekPlanLayout,
 } from 'src/mandala-scenes/shared/scene-runtime';
+import { resolveWeekPlanStart } from 'src/mandala-display/logic/week-plan-context';
 
 const isCellQuickPreviewEnabled = (view: MandalaView) =>
     Platform.isMobile
@@ -46,7 +49,8 @@ export const toggleCellPreviewDialog = (view: MandalaView) => {
     const settings = view.plugin.settings.getValue();
     const nodeId = resolveCellPreviewNodeId({
         mode: view.mandalaMode,
-        variant: view.getMandalaSceneKey(documentState.file.frontmatter).variant,
+        variant: view.getMandalaSceneKey(documentState.file.frontmatter)
+            .variant,
         activeNodeId: viewState.document.activeNode,
         activeNodeSection:
             documentState.sections.id_section[viewState.document.activeNode] ??
@@ -61,7 +65,12 @@ export const toggleCellPreviewDialog = (view: MandalaView) => {
         customLayouts: settings.view.mandalaGridCustomLayouts ?? [],
         frontmatter: documentState.file.frontmatter,
         weekAnchorDate: getMandalaWeekAnchorDate(viewState),
-        weekStart: settings.general.weekStart,
+        weekStart: resolveWeekPlanStart(
+            getMandalaWeekPlanLayout(viewState),
+            settings.general.weekStart,
+        ),
+        weekPlanLayout: getMandalaWeekPlanLayout(viewState),
+        weekCalendarSlots: getMandalaWeekCalendarSlots(viewState),
     });
 
     if (!nodeId) return false;

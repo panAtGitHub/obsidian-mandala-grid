@@ -13,6 +13,7 @@
     export let enableEditMode: () => void = () => {};
     export let onMobilePreviewDoubleTapEdit: ((nodeId: string) => void) | null =
         null;
+    export let hideManagedDayPlanTitle = false;
 
     const cellRuntime = getCellRuntime();
     const showHiddenCardInfo = cellRuntime.showHiddenCardInfo;
@@ -115,6 +116,7 @@
     class="lng-prev markdown-preview-section markdown-rendered"
     class:lng-prev--fill={fillContent}
     class:lng-prev--compact={density === 'compact'}
+    class:lng-prev--hide-managed-title={hideManagedDayPlanTitle}
     on:click={handleClick}
     on:touchend|capture={handleMobileTouchEnd}
     on:dblclick={handleDoubleClick}
@@ -164,6 +166,10 @@
     .lng-prev--compact.lng-prev--compact > :global(*) {
         max-height: none;
         overflow: visible;
+    }
+
+    .lng-prev--hide-managed-title :global(h2:first-child) {
+        display: none;
     }
 
     .lng-prev--compact.lng-prev--compact :global(p) {

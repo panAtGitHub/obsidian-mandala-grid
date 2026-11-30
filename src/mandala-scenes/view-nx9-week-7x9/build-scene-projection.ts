@@ -9,6 +9,7 @@ import type {
     SceneDisplaySnapshot,
 } from 'src/mandala-scenes/shared/scene-projection';
 import { createNx9WeekRuntime } from 'src/mandala-scenes/view-nx9-week-7x9/runtime';
+import { DEFAULT_WEEK_PLAN_CALENDAR_SLOTS } from 'src/stores/view/view-state-type';
 
 export const buildNx9WeekSceneProjectionProps = ({
     weekContext,
@@ -19,6 +20,8 @@ export const buildNx9WeekSceneProjectionProps = ({
     interactionSnapshot,
     activeCell,
     runtime,
+    layout = 'grid',
+    calendarSlots = [...DEFAULT_WEEK_PLAN_CALENDAR_SLOTS],
 }: {
     weekContext: WeekPlanContext;
     themeSnapshot: MandalaThemeSnapshot;
@@ -28,6 +31,8 @@ export const buildNx9WeekSceneProjectionProps = ({
     interactionSnapshot: SceneCardInteractionSnapshot;
     activeCell: { row: number; col: number; page?: number } | null;
     runtime: ReturnType<typeof createNx9WeekRuntime>;
+    layout?: 'grid' | 'calendar';
+    calendarSlots?: number[];
 }): Nx9WeekSceneProjectionProps => {
     return {
         layoutKind: 'nx9-week-7x9',
@@ -45,6 +50,10 @@ export const buildNx9WeekSceneProjectionProps = ({
             displaySnapshot,
             gridStyle,
             themeSnapshot,
+            weekContext,
+            dayPlan: weekContext.dayPlan,
+            layout,
+            calendarSlots,
         },
     };
 };

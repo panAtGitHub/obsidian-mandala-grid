@@ -1,5 +1,6 @@
 import { ViewState } from 'src/stores/view/view-state-type';
 import { MandalaMode } from 'src/mandala-settings/state/settings-type';
+import { DEFAULT_WEEK_PLAN_CALENDAR_SLOTS } from 'src/stores/view/view-state-type';
 
 export const defaultViewState = (
     mandalaMode: MandalaMode = '3x3',
@@ -37,6 +38,8 @@ export const defaultViewState = (
                     weekPlan: {
                         activeCell: null,
                         anchorDate: null,
+                        layout: 'grid',
+                        calendarSlots: [...DEFAULT_WEEK_PLAN_CALENDAR_SLOTS],
                     },
                 },
             },

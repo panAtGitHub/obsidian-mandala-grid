@@ -43,7 +43,10 @@ describe('viewReducer', () => {
     test('skips redundant 9x9 and week cell updates', () => {
         const state = defaultViewState('3x3');
         state.ui.mandala.sceneState.nineByNine.activeCell = { row: 1, col: 2 };
-        state.ui.mandala.sceneState.nx9.weekPlan.activeCell = { row: 3, col: 4 };
+        state.ui.mandala.sceneState.nx9.weekPlan.activeCell = {
+            row: 3,
+            col: 4,
+        };
         const previousMandalaState = state.ui.mandala;
 
         viewReducer(
@@ -69,7 +72,11 @@ describe('viewReducer', () => {
 
     test('skips redundant nx9 active cell updates', () => {
         const state = defaultViewState('3x3');
-        state.ui.mandala.sceneState.nx9.activeCell = { row: 5, col: 6, page: 2 };
+        state.ui.mandala.sceneState.nx9.activeCell = {
+            row: 5,
+            col: 6,
+            page: 2,
+        };
         const previousMandalaState = state.ui.mandala;
 
         viewReducer(
@@ -83,5 +90,58 @@ describe('viewReducer', () => {
 
         expect(state.ui.mandala).toBe(previousMandalaState);
         expect(state.ui.mandala.focusTarget).toBeNull();
+    });
+
+    test('stores week calendar layout and normalized rows', () => {
+        const state = defaultViewState('nx9');
+
+        viewReducer(
+            state,
+            {
+                type: 'view/mandala/week-layout/set',
+                payload: { layout: 'calendar' },
+            },
+            {} as MandalaGridDocument,
+        );
+        viewReducer(
+            state,
+            {
+                type: 'view/mandala/week-calendar-slots/set',
+                payload: { slots: [4, 2, 4, 9, -1] },
+            },
+            {} as MandalaGridDocument,
+        );
+
+        expect(state.ui.mandala.sceneState.nx9.weekPlan.layout).toBe(
+            'calendar',
+        );
+        expect(state.ui.mandala.sceneState.nx9.weekPlan.calendarSlots).toEqual([
+            2, 4,
+        ]);
+    });
+
+    test('keeps the calendar cell focus when its card becomes active', () => {
+        const state = defaultViewState('nx9');
+        state.ui.mandala.sceneState.nx9.weekPlan.layout = 'calendar';
+        state.ui.mandala.sceneState.nx9.weekPlan.activeCell = {
+            row: 1,
+            col: 4,
+        };
+
+        viewReducer(
+            state,
+            {
+                type: 'view/set-active-node/mouse',
+                payload: { id: 'node-1' },
+            },
+            {
+                columns: [],
+            } as unknown as MandalaGridDocument,
+        );
+
+        expect(state.ui.mandala.sceneState.nx9.weekPlan.activeCell).toEqual({
+            row: 1,
+            col: 4,
+        });
     });
 });

@@ -14,7 +14,10 @@ import { ConflictingHotkeys } from 'src/obsidian/helpers/get-used-hotkeys';
 import { SelectAllNodesAction } from 'src/stores/view/reducers/selection/select-all-nodes';
 import { MandalaMode } from 'src/mandala-settings/state/settings-type';
 import type { Nx9ActiveCell } from 'src/mandala-scenes/view-nx9/context';
-import type { FocusTarget } from 'src/stores/view/view-state-type';
+import type {
+    FocusTarget,
+    WeekPlanLayout,
+} from 'src/stores/view/view-state-type';
 
 export type MandalaActions =
     | {
@@ -50,6 +53,14 @@ export type MandalaActions =
     | {
           type: 'view/mandala/week-anchor-date/set';
           payload: { date: string | null };
+      }
+    | {
+          type: 'view/mandala/week-layout/set';
+          payload: { layout: WeekPlanLayout };
+      }
+    | {
+          type: 'view/mandala/week-calendar-slots/set';
+          payload: { slots: number[] };
       }
     | {
           type: 'view/mandala/focus-target/set';

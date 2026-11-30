@@ -169,6 +169,30 @@ describe('resolve-cell-preview-node-id', () => {
                 activeNodeSection: '75.4',
                 activeCell9x9: null,
                 activeCellNx9: null,
+                activeCellWeek7x9: { row: 0, col: 4 },
+                sectionIdMap: {
+                    '75.4': 'week-cell-node',
+                },
+                documentContent: {},
+                nx9RowsPerPage: 3,
+                selectedLayoutId: 'builtin:left-to-right',
+                customLayouts: [],
+                frontmatter,
+                weekAnchorDate: '2026-03-18',
+                weekStart: 'monday',
+                weekPlanLayout: 'calendar',
+                weekCalendarSlots: [2],
+            }),
+        ).toBeNull();
+
+        expect(
+            resolveCellPreviewNodeId({
+                mode: 'nx9',
+                variant: 'week-7x9',
+                activeNodeId: 'fallback-node',
+                activeNodeSection: '75.4',
+                activeCell9x9: null,
+                activeCellNx9: null,
                 activeCellWeek7x9: { row: 6, col: 0 },
                 sectionIdMap: {},
                 documentContent: {},

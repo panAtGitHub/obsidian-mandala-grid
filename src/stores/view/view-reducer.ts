@@ -19,7 +19,11 @@ import { resetPendingConfirmation } from 'src/stores/view/reducers/document/rese
 import { MandalaGridDocument } from 'src/mandala-document/state/document-state-type';
 import { selectAllNodes } from 'src/stores/view/reducers/selection/select-all-nodes';
 import { Platform } from 'obsidian';
-import type { FocusTarget, ViewState } from 'src/stores/view/view-state-type';
+import {
+    normalizeWeekPlanCalendarSlots,
+    type FocusTarget,
+    type ViewState,
+} from 'src/stores/view/view-state-type';
 import { assignSelectedNodes } from 'src/stores/view/reducers/document/helpers/assign-selected-nodes';
 
 type ViewActionHandler = (
@@ -34,6 +38,8 @@ const setFocusTarget = (state: ViewState, focusTarget: FocusTarget | null) => {
 
 const syncSceneCellCachesFromFocusTarget = (state: ViewState) => {
     const focusTarget = state.ui.mandala.focusTarget;
+    const existingWeekCell =
+        state.ui.mandala.sceneState.nx9.weekPlan.activeCell;
     state.ui.mandala.sceneState.nineByNine.activeCell =
         focusTarget?.kind === 'cell' && focusTarget.viewKind === '9x9'
             ? {
@@ -57,7 +63,10 @@ const syncSceneCellCachesFromFocusTarget = (state: ViewState) => {
                   row: focusTarget.row,
                   col: focusTarget.col,
               }
-            : null;
+            : focusTarget?.kind === 'node' &&
+                state.ui.mandala.sceneState.nx9.weekPlan.layout === 'calendar'
+              ? existingWeekCell
+              : null;
 };
 
 const syncNodeFocusTarget = (state: ViewState) => {
@@ -452,6 +461,17 @@ const handlers: Record<string, ViewActionHandler> = {
         if (action.type !== 'view/mandala/week-anchor-date/set') return;
         state.ui.mandala.sceneState.nx9.weekPlan.anchorDate =
             action.payload.date;
+        state.ui.mandala = { ...state.ui.mandala };
+    },
+    'view/mandala/week-layout/set': (state, action) => {
+        if (action.type !== 'view/mandala/week-layout/set') return;
+        state.ui.mandala.sceneState.nx9.weekPlan.layout = action.payload.layout;
+        state.ui.mandala = { ...state.ui.mandala };
+    },
+    'view/mandala/week-calendar-slots/set': (state, action) => {
+        if (action.type !== 'view/mandala/week-calendar-slots/set') return;
+        state.ui.mandala.sceneState.nx9.weekPlan.calendarSlots =
+            normalizeWeekPlanCalendarSlots(action.payload.slots);
         state.ui.mandala = { ...state.ui.mandala };
     },
     'view/mandala/focus-target/set': (state, action) => {

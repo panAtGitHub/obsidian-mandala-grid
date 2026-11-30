@@ -5,6 +5,22 @@ import { type MandalaSceneVariant } from 'src/mandala-display/logic/mandala-prof
 import { MandalaMode } from 'src/mandala-settings/state/settings-type';
 import type { Nx9ActiveCell } from 'src/mandala-scenes/view-nx9/context';
 
+export type WeekPlanLayout = 'grid' | 'calendar';
+
+export type WeekPlanState = {
+    activeCell: { row: number; col: number } | null;
+    anchorDate: string | null;
+    layout?: WeekPlanLayout;
+    calendarSlots?: number[];
+};
+
+export const DEFAULT_WEEK_PLAN_CALENDAR_SLOTS = [2, 4] as const;
+
+export const normalizeWeekPlanCalendarSlots = (slots: readonly number[]) =>
+    Array.from(new Set(slots))
+        .filter((slot) => Number.isInteger(slot) && slot >= 0 && slot <= 8)
+        .sort((left, right) => left - right);
+
 export type ActiveNodesOfColumn = {
     [columnId: string]: {
         [groupId: string]: string;
@@ -76,10 +92,7 @@ export type ViewState = {
                 };
                 nx9: {
                     activeCell: Nx9ActiveCell | null;
-                    weekPlan: {
-                        activeCell: { row: number; col: number } | null;
-                        anchorDate: string | null;
-                    };
+                    weekPlan: WeekPlanState;
                 };
             };
             swap: {

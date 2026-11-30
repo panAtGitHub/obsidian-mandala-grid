@@ -83,6 +83,8 @@ const createArgs = () => ({
     whiteThemeMode: false,
     subgridTheme: '1',
     nx9ActiveCell: { row: 0, col: 0, page: 0 },
+    weekPlanLayout: 'grid' as const,
+    weekCalendarSlots: [2, 4],
     weekAnchorDate: '2026-01-01',
     selectedLayoutId: 'default',
     customLayouts: [],

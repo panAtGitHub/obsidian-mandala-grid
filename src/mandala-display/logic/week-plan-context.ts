@@ -6,6 +6,7 @@ import {
     type WeekPlanRow,
 } from 'src/mandala-display/logic/day-plan';
 import type { WeekStart } from 'src/mandala-settings/state/settings-type';
+import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 
 export type WeekPlanCellPosition = { row: number; col: number };
 export type WeekPlanBaseCell = {
@@ -27,6 +28,11 @@ export type WeekPlanContext = {
         section: string | null | undefined,
     ) => WeekPlanCellPosition | null;
 };
+
+export const resolveWeekPlanStart = (
+    layout: WeekPlanLayout,
+    configuredWeekStart: WeekStart,
+): WeekStart => (layout === 'calendar' ? 'monday' : configuredWeekStart);
 
 type WeekPlanContextCacheEntry = {
     frontmatter: string;

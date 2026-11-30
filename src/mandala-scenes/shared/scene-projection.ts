@@ -20,6 +20,7 @@ import type {
     MandalaCustomLayout,
     WeekStart,
 } from 'src/mandala-settings/state/settings-type';
+import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
 
 export type SceneRendererKind = 'card-scene' | '9x9-layout';
@@ -127,6 +128,10 @@ export type Nx9WeekSceneProjectionProps = {
         displaySnapshot: SceneDisplaySnapshot;
         gridStyle: ResolvedGridStyle;
         themeSnapshot: MandalaThemeSnapshot;
+        weekContext?: WeekPlanContext;
+        dayPlan?: DayPlanFrontmatter | null;
+        layout?: WeekPlanLayout;
+        calendarSlots?: number[];
     };
 };
 
@@ -185,6 +190,8 @@ export type SceneRootUiState = {
     activeCoreSection: string | null;
     subgridTheme: string | null | undefined;
     nx9ActiveCell: { row: number; col: number; page?: number } | null;
+    weekPlanLayout: WeekPlanLayout;
+    weekCalendarSlots: number[];
     weekAnchorDate: string | null | undefined;
     animateSwap: boolean;
     hasOpenOverlayModal: boolean;

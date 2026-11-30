@@ -3,7 +3,10 @@ import {
     resolveDayPlanTodayNavigation,
     resolveMandalaSceneKey,
 } from 'src/mandala-display/logic/mandala-profile';
-import { resolveWeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
+import {
+    resolveWeekPlanContext,
+    resolveWeekPlanStart,
+} from 'src/mandala-display/logic/week-plan-context';
 import { buildMandalaTopologyIndex } from 'src/mandala-display/logic/mandala-topology';
 import { resolveCardGridStyle } from 'src/mandala-scenes/shared/grid-style';
 import { buildSceneInputSnapshots } from 'src/mandala-scenes/shared/scene-input-runtime';
@@ -25,6 +28,7 @@ import type {
     WeekStart,
 } from 'src/mandala-settings/state/settings-type';
 import type { MandalaMode } from 'src/mandala-settings/state/settings-type';
+import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
 
 type BuildSceneRootContextArgs = {
@@ -44,6 +48,8 @@ type BuildSceneRootContextArgs = {
     whiteThemeMode: boolean;
     subgridTheme: string | null | undefined;
     nx9ActiveCell: { row: number; col: number; page?: number } | null;
+    weekPlanLayout: WeekPlanLayout;
+    weekCalendarSlots: number[];
     weekAnchorDate: string | null | undefined;
     selectedLayoutId: string;
     customLayouts: MandalaCustomLayout[];
@@ -132,7 +138,7 @@ export const createSceneRootController = (view: MandalaView) => {
     let cachedDerivedArgs: {
         frontmatter: string;
         weekAnchorDate: string | null | undefined;
-        weekStart: WeekStart;
+        effectiveWeekStart: WeekStart;
         weekPlanCompactMode: boolean;
         displaySnapshot: SceneRootContext['displaySnapshot'];
         sectionToNodeId: SceneRootContext['sectionToNodeId'];
@@ -149,6 +155,8 @@ export const createSceneRootController = (view: MandalaView) => {
         nx9RowsPerPage: number;
         weekPlanCompactMode: boolean;
         weekStart: WeekStart;
+        weekPlanLayout: WeekPlanLayout;
+        weekCalendarSlots: number[];
         dayPlanEnabled: boolean;
         showDayPlanTodayButton: boolean;
         show3x3SubgridNavButtons: boolean;
@@ -283,12 +291,16 @@ export const createSceneRootController = (view: MandalaView) => {
         snapshots: NonNullable<typeof cachedSnapshots>;
     }) => {
         const frontmatter = args.documentState.file.frontmatter;
+        const effectiveWeekStart =
+            facts.sceneKey.variant === 'week-7x9'
+                ? resolveWeekPlanStart(args.weekPlanLayout, args.weekStart)
+                : args.weekStart;
         if (
             cachedDerivedDisplay &&
             cachedDerivedArgs &&
             cachedDerivedArgs.frontmatter === frontmatter &&
             cachedDerivedArgs.weekAnchorDate === args.weekAnchorDate &&
-            cachedDerivedArgs.weekStart === args.weekStart &&
+            cachedDerivedArgs.effectiveWeekStart === effectiveWeekStart &&
             cachedDerivedArgs.weekPlanCompactMode ===
                 args.weekPlanCompactMode &&
             cachedDerivedArgs.displaySnapshot === snapshots.displaySnapshot &&
@@ -309,7 +321,7 @@ export const createSceneRootController = (view: MandalaView) => {
             weekContext: resolveWeekPlanContext({
                 frontmatter,
                 anchorDate: args.weekAnchorDate,
-                weekStart: args.weekStart,
+                weekStart: effectiveWeekStart,
             }),
             topology: buildMandalaTopologyIndex(facts.sectionToNodeId),
             sectionLookup,
@@ -325,7 +337,7 @@ export const createSceneRootController = (view: MandalaView) => {
         cachedDerivedArgs = {
             frontmatter,
             weekAnchorDate: args.weekAnchorDate,
-            weekStart: args.weekStart,
+            effectiveWeekStart,
             weekPlanCompactMode: args.weekPlanCompactMode,
             displaySnapshot: snapshots.displaySnapshot,
             sectionToNodeId: facts.sectionToNodeId,
@@ -350,6 +362,8 @@ export const createSceneRootController = (view: MandalaView) => {
             args.nx9ActiveCell?.row ?? '',
             args.nx9ActiveCell?.col ?? '',
             args.nx9ActiveCell?.page ?? '',
+            args.weekPlanLayout,
+            args.weekCalendarSlots.join(','),
             args.weekAnchorDate ?? '',
             args.animateSwap ? 'animate' : 'static',
             args.hasOpenOverlayModal ? 'overlay' : 'clear',
@@ -373,6 +387,8 @@ export const createSceneRootController = (view: MandalaView) => {
             cachedContextDeps.weekPlanCompactMode ===
                 args.weekPlanCompactMode &&
             cachedContextDeps.weekStart === args.weekStart &&
+            cachedContextDeps.weekPlanLayout === args.weekPlanLayout &&
+            cachedContextDeps.weekCalendarSlots === args.weekCalendarSlots &&
             cachedContextDeps.dayPlanEnabled === args.dayPlanEnabled &&
             cachedContextDeps.showDayPlanTodayButton ===
                 args.showDayPlanTodayButton &&
@@ -416,6 +432,8 @@ export const createSceneRootController = (view: MandalaView) => {
                 activeCoreSection: facts.activeCoreSection,
                 subgridTheme: args.subgridTheme,
                 nx9ActiveCell: args.nx9ActiveCell,
+                weekPlanLayout: args.weekPlanLayout,
+                weekCalendarSlots: args.weekCalendarSlots,
                 weekAnchorDate: args.weekAnchorDate,
                 animateSwap: args.animateSwap,
                 hasOpenOverlayModal: args.hasOpenOverlayModal,
@@ -453,6 +471,8 @@ export const createSceneRootController = (view: MandalaView) => {
             nx9RowsPerPage: args.nx9RowsPerPage,
             weekPlanCompactMode: args.weekPlanCompactMode,
             weekStart: args.weekStart,
+            weekPlanLayout: args.weekPlanLayout,
+            weekCalendarSlots: args.weekCalendarSlots,
             dayPlanEnabled: args.dayPlanEnabled,
             showDayPlanTodayButton: args.showDayPlanTodayButton,
             show3x3SubgridNavButtons: args.show3x3SubgridNavButtons,

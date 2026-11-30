@@ -14,6 +14,7 @@
     export let density: 'normal' | 'compact' = 'normal';
     export let isMobilePlatform = false;
     export let idleScrollbarEnabled = true;
+    export let hideManagedDayPlanTitle = false;
     export let activateNode: (event: MouseEvent) => void = () => {};
     export let enableEditMode: () => void = () => {};
     export let onMobilePreviewDoubleTapEdit: ((nodeId: string) => void) | null =
@@ -40,5 +41,6 @@
         {activateNode}
         {enableEditMode}
         {onMobilePreviewDoubleTapEdit}
+        {hideManagedDayPlanTitle}
     />
 {/if}

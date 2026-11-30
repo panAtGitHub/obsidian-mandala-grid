@@ -27,7 +27,10 @@ import {
 } from 'src/mandala-document/state/document-state-type';
 import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 import { DocumentStoreAction } from 'src/mandala-document/state/document-store-actions';
-import { ViewState } from 'src/stores/view/view-state-type';
+import {
+    DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    ViewState,
+} from 'src/stores/view/view-state-type';
 import { ViewStoreAction } from 'src/stores/view/view-store-actions';
 import { defaultViewState } from 'src/stores/view/default-view-state';
 import { viewReducer } from 'src/stores/view/view-reducer';
@@ -93,13 +96,17 @@ import {
     getMandalaActiveCellNx9,
     getMandalaWeekAnchorDate,
     getMandalaActiveCellWeek7x9,
+    getMandalaWeekPlanLayout,
 } from 'src/mandala-scenes/shared/scene-runtime';
 import {
     resolveNx9Context,
     resolveNx9CurrentCell,
     resolveNx9PageNavigationTarget,
 } from 'src/mandala-scenes/view-nx9/context';
-import { resolveWeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
+import {
+    resolveWeekPlanContext,
+    resolveWeekPlanStart,
+} from 'src/mandala-display/logic/week-plan-context';
 import { buildNineByNineSectionIds } from 'src/mandala-scenes/view-9x9/assemble-cell-view-model';
 import { resolveCompatibleMandalaMode } from 'src/mandala-interaction/helpers/resolve-compatible-mandala-mode';
 import { resolveNearestThreeByThreeCenterTheme } from 'src/mandala-scenes/view-3x3/subgrid-depth';
@@ -570,7 +577,10 @@ export class MandalaView extends TextFileView {
                 const weekContext = resolveWeekPlanContext({
                     frontmatter: this.documentStore.getValue().file.frontmatter,
                     anchorDate: this.mandalaWeekAnchorDate,
-                    weekStart: settings.general.weekStart,
+                    weekStart: resolveWeekPlanStart(
+                        getMandalaWeekPlanLayout(this.viewStore.getValue()),
+                        this.getEffectiveMandalaSettings().general.weekStart,
+                    ),
                 });
                 const weekSectionIds = weekContext.rows.flatMap((row) =>
                     row.coreSection
@@ -970,6 +980,7 @@ export class MandalaView extends TextFileView {
             this.data = data;
 
             if (switchedFile) {
+                this.resetWeekPlanPresentation();
                 this.workingSetCooldown.cancel();
                 this.activeFilePath = nextPath;
                 this.lastLoadedBody = '';
@@ -1001,6 +1012,7 @@ export class MandalaView extends TextFileView {
         this.debouncedLoadDocumentToStore.cancel();
         const saving = this.editSession.waitForSave();
         closeNodeEditor(this);
+        this.resetWeekPlanPresentation();
         this.workingSetCooldown.cancel();
         const flushing =
             this.flushPendingPersistSnapshotsForTransition('close-view');
@@ -1773,6 +1785,25 @@ export class MandalaView extends TextFileView {
             path,
             this.mandalaUiStateByPath,
         );
+    }
+
+    private resetWeekPlanPresentation() {
+        this.viewStore.batch(() => {
+            this.viewStore.dispatch({
+                type: 'view/mandala/week-active-cell/set',
+                payload: { cell: null },
+            });
+            this.viewStore.dispatch({
+                type: 'view/mandala/week-layout/set',
+                payload: { layout: 'grid' },
+            });
+            this.viewStore.dispatch({
+                type: 'view/mandala/week-calendar-slots/set',
+                payload: {
+                    slots: [...DEFAULT_WEEK_PLAN_CALENDAR_SLOTS],
+                },
+            });
+        });
     }
 
     persistCurrentMandalaLayout(layoutId: string) {

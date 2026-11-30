@@ -4,6 +4,7 @@ import {
     getDefaultWeekAnchorDate,
     resolveWeekPlanContext,
     resolveWeekPlanCurrentCell,
+    resolveWeekPlanStart,
 } from 'src/mandala-display/logic/week-plan-context';
 
 const frontmatter = `---
@@ -25,6 +26,11 @@ mandala_plan:
 `;
 
 describe('week-plan-context', () => {
+    it('uses Monday for the horizontal calendar only', () => {
+        expect(resolveWeekPlanStart('calendar', 'sunday')).toBe('monday');
+        expect(resolveWeekPlanStart('grid', 'sunday')).toBe('sunday');
+    });
+
     it('uses today when anchor date is missing', () => {
         expect(
             getDefaultWeekAnchorDate(new Date('2026-03-18T08:00:00.000Z')),

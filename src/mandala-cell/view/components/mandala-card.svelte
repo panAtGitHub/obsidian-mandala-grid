@@ -29,6 +29,7 @@
     export let viewModel: MandalaCardViewModel;
     export let uiState: MandalaCardUiState;
     export let themeSnapshot: MandalaThemeSnapshot | undefined = undefined;
+    export let hideManagedDayPlanTitle = false;
     export let onMobileDoubleClick: MandalaCardMobileDoubleClickHandler | null =
         null;
 
@@ -208,6 +209,7 @@
             density={contentDensity}
             isMobilePlatform={isMobile}
             idleScrollbarEnabled={true}
+            {hideManagedDayPlanTitle}
             activateNode={activateMainCardNode}
             enableEditMode={enableMainCardEdit}
             onMobilePreviewDoubleTapEdit={null}

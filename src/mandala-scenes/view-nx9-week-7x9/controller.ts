@@ -18,10 +18,34 @@ const syncWeekSceneState = (context: SceneRootContext) => {
 
     const section = context.idToSection[context.ui.activeNodeId ?? ''];
     const pos = context.weekContext.posForSection(section);
-    const cell =
-        context.view.mandalaActiveCellNx9?.page === 0
-            ? context.view.mandalaActiveCellNx9
-            : null;
+    const activeCell =
+        context.ui.weekPlanLayout === 'calendar'
+            ? context.view.mandalaActiveCellWeek7x9
+            : context.view.mandalaActiveCellNx9;
+    const cell = activeCell
+        ? {
+              row: activeCell.row,
+              col: activeCell.col,
+              page: 0,
+          }
+        : null;
+
+    if (
+        context.ui.weekPlanLayout === 'calendar' &&
+        cell &&
+        !context.ui.weekCalendarSlots.includes(cell.col)
+    ) {
+        setActiveCellNx9Week7x9(context.view, null);
+        return;
+    }
+
+    if (
+        context.ui.weekPlanLayout === 'calendar' &&
+        pos &&
+        !context.ui.weekCalendarSlots.includes(pos.col)
+    ) {
+        return;
+    }
 
     if (!section) {
         if (cell) {
@@ -59,11 +83,17 @@ const syncWeekSceneState = (context: SceneRootContext) => {
 export const createNx9WeekController = (): SceneController => {
     const runtime = createNx9WeekRuntime();
     let cachedProjection: Nx9WeekSceneProjection | null = null;
-    let cachedDescriptors: Nx9WeekSceneProjection['props']['output']['descriptors'] | null =
+    let cachedDescriptors:
+        | Nx9WeekSceneProjection['props']['output']['descriptors']
+        | null = null;
+    let cachedThemeSnapshot: SceneRootContext['sceneThemeSnapshot'] | null =
         null;
-    let cachedThemeSnapshot: SceneRootContext['sceneThemeSnapshot'] | null = null;
-    let cachedDisplaySnapshot: SceneRootContext['displaySnapshot'] | null = null;
+    let cachedDisplaySnapshot: SceneRootContext['displaySnapshot'] | null =
+        null;
     let cachedGridStyle: SceneRootContext['gridStyles']['week'] | null = null;
+    let cachedWeekPlanLayout: SceneRootContext['ui']['weekPlanLayout'] | null =
+        null;
+    let cachedWeekCalendarSlots: number[] | null = null;
     let cachedSceneKeyId = '';
 
     return {
@@ -86,7 +116,9 @@ export const createNx9WeekController = (): SceneController => {
                 cachedDescriptors === descriptors &&
                 cachedThemeSnapshot === context.sceneThemeSnapshot &&
                 cachedDisplaySnapshot === context.displaySnapshot &&
-                cachedGridStyle === context.gridStyles.week
+                cachedGridStyle === context.gridStyles.week &&
+                cachedWeekPlanLayout === context.ui.weekPlanLayout &&
+                cachedWeekCalendarSlots === context.ui.weekCalendarSlots
             ) {
                 return cachedProjection;
             }
@@ -100,6 +132,10 @@ export const createNx9WeekController = (): SceneController => {
                     displaySnapshot: context.displaySnapshot,
                     gridStyle: context.gridStyles.week,
                     themeSnapshot: context.sceneThemeSnapshot,
+                    weekContext: context.weekContext,
+                    dayPlan: context.dayPlan,
+                    layout: context.ui.weekPlanLayout,
+                    calendarSlots: context.ui.weekCalendarSlots,
                 },
             });
             cachedSceneKeyId = nextSceneKeyId;
@@ -107,6 +143,8 @@ export const createNx9WeekController = (): SceneController => {
             cachedThemeSnapshot = context.sceneThemeSnapshot;
             cachedDisplaySnapshot = context.displaySnapshot;
             cachedGridStyle = context.gridStyles.week;
+            cachedWeekPlanLayout = context.ui.weekPlanLayout;
+            cachedWeekCalendarSlots = context.ui.weekCalendarSlots;
             return cachedProjection;
         },
     };

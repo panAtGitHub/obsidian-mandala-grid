@@ -23,8 +23,11 @@
         getMandalaActiveCell9x9,
         getMandalaActiveCellNx9,
         getMandalaActiveCellWeek7x9,
+        getMandalaWeekCalendarSlots,
         getMandalaWeekAnchorDate,
+        getMandalaWeekPlanLayout,
     } from 'src/mandala-scenes/shared/scene-runtime';
+    import { resolveWeekPlanStart } from 'src/mandala-display/logic/week-plan-context';
 
     const view = getView();
     const markdownPreviewAction = createViewMarkdownPreviewAction(view);
@@ -76,8 +79,12 @@
                           .mandalaGridCustomLayouts ?? [],
                   frontmatter: view.documentStore.getValue().file.frontmatter,
                   weekAnchorDate: getMandalaWeekAnchorDate($viewState),
-                  weekStart:
+                  weekStart: resolveWeekPlanStart(
+                      getMandalaWeekPlanLayout($viewState),
                       view.getEffectiveMandalaSettings().general.weekStart,
+                  ),
+                  weekPlanLayout: getMandalaWeekPlanLayout($viewState),
+                  weekCalendarSlots: getMandalaWeekCalendarSlots($viewState),
               })
             : null;
     $: if (
@@ -89,7 +96,23 @@
     ) {
         openCellPreviewDialog(view, resolvedReadonlyNodeId);
     }
-    $: previewNodeId = resolvedReadonlyNodeId ?? $previewDialog.nodeId;
+    $: isWeekCalendarPreview =
+        view.mandalaMode === 'nx9' &&
+        view.getMandalaSceneKey(view.documentStore.getValue().file.frontmatter)
+            .variant === 'week-7x9' &&
+        getMandalaWeekPlanLayout($viewState) === 'calendar';
+    $: if (
+        isWeekCalendarPreview &&
+        $previewDialog.open &&
+        !$editingState.activeNodeId &&
+        !resolvedReadonlyNodeId
+    ) {
+        closeCellPreviewDialog(view);
+    }
+    $: previewNodeId =
+        isWeekCalendarPreview && !$editingState.activeNodeId
+            ? resolvedReadonlyNodeId
+            : resolvedReadonlyNodeId ?? $previewDialog.nodeId;
     $: sectionLabel = previewNodeId ? $idToSection?.[previewNodeId] ?? '' : '';
     $: if (
         !$cellQuickPreviewEnabled &&
