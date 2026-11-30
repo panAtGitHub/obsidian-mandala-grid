@@ -96,9 +96,7 @@
                 >
                     <span>{tx(getChineseFullWeekdayLabel(weekRow.date))}</span>
                     <time datetime={weekRow.date}>
-                        {weekRow.date === todayDate ? '● ' : ''}{getDateLabel(
-                            weekRow.date,
-                        )}
+                        {getDateLabel(weekRow.date)}
                     </time>
                 </div>
             {/each}
@@ -264,8 +262,16 @@
 
     .week-calendar-day-header.is-today {
         color: var(--text-accent);
-        background: var(--background-modifier-hover);
         font-weight: 600;
+    }
+
+    .week-calendar-day-header.is-today time::before {
+        content: '•';
+        display: inline-block;
+        margin-right: 4px;
+        color: var(--text-accent);
+        font-size: 0.75em;
+        vertical-align: 0.08em;
     }
 
     .week-calendar-day-header.is-outside-year {
