@@ -3,12 +3,12 @@
     import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import TabHeader from './components/tab-header/tab-header.svelte';
     import { onMount, onDestroy } from 'svelte';
+    import { writable } from 'svelte/store';
     import PinnedCards from 'src/ui/sidebar/left-sidebar/components/pinned-cards/pinned-cards-sidebar.svelte';
     import { limitPreviewHeightStore } from 'src/mandala-settings/state/derived/limit-preview-height-store';
     import { Platform } from 'obsidian';
     import SavedSearches from 'src/ui/sidebar/left-sidebar/components/saved-searches/saved-searches-sidebar.svelte';
     import type { SidebarMode } from './components/tab-header/tab-header.svelte';
-    import { derived } from 'src/shared/store/derived';
 
     const MIN_WIDTH = 250;
     // used to animate using CSS transition width, can go to 0
@@ -21,6 +21,17 @@
     const view = getView();
     const limitPreviewHeight = limitPreviewHeightStore(view);
     const showSidebarStore = ShowLeftSidebarStore(view);
+    let sidebarElement: HTMLDivElement;
+    const modeStore = writable<SidebarMode>(
+        view.viewStore.getValue().ui.leftSidebarMode,
+    );
+    let mode: SidebarMode = 'cards';
+    $: mode = $modeStore;
+    const unsubscribeMode = view.viewStore.subscribe((state) => {
+        const nextMode = state.ui.leftSidebarMode;
+        modeStore.set(nextMode);
+        if (sidebarElement) sidebarElement.dataset.mode = nextMode;
+    });
 
     const unsub = showSidebarStore.subscribe((show) => {
         if (show) {
@@ -46,6 +57,7 @@
 
     onDestroy(() => {
         unsub();
+        unsubscribeMode();
     });
 
     // Handle resize logic
@@ -82,11 +94,9 @@
             },
         });
     };
-    const sidebarMode = derived(
-        view.viewStore,
-        (state) => state.ui.leftSidebarMode,
-    );
     const setMode = (nextMode: SidebarMode) => {
+        modeStore.set(nextMode);
+        if (sidebarElement) sidebarElement.dataset.mode = nextMode;
         view.viewStore.dispatch({
             type: 'view/left-sidebar/set-mode',
             payload: { mode: nextMode },
@@ -100,18 +110,18 @@
         ($limitPreviewHeight ? ' limit-card-height' : '')}
     class:is-desktop={!Platform.isMobile}
     class:is-open={animatedSidebarWidth > 0}
-    data-mode={$sidebarMode}
+    bind:this={sidebarElement}
+    data-mode={mode}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
 >
-    <TabHeader mode={$sidebarMode} onChange={setMode} />
+    <TabHeader {mode} onChange={setMode} />
     <div class="resizer" on:mousedown={onStartResize}></div>
-    {#key $sidebarMode}
-        {#if $sidebarMode === 'cards'}
-            <PinnedCards />
-        {:else}
-            <SavedSearches />
-        {/if}
-    {/key}
+    <div class="sidebar-panel sidebar-cards-panel">
+        <PinnedCards />
+    </div>
+    <div class="sidebar-panel sidebar-search-panel">
+        <SavedSearches />
+    </div>
 </div>
 
 <style>
@@ -176,9 +186,15 @@
         }
     }
 
-    /* Keep the two modes mutually exclusive while Svelte swaps the keyed panel. */
-    .sidebar[data-mode='cards'] :global(.saved-searches-container),
-    .sidebar[data-mode='search'] :global(.pinned-cards-container) {
+    .sidebar-panel {
+        display: flex;
+        min-height: 0;
+        flex: 1 1 auto;
+        flex-direction: column;
+    }
+
+    .sidebar[data-mode='cards'] .sidebar-search-panel,
+    .sidebar[data-mode='search'] .sidebar-cards-panel {
         display: none;
     }
 

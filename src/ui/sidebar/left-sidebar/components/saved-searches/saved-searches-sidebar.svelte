@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Menu, Platform } from 'obsidian';
-    import { derived } from 'src/shared/store/derived';
+    import { derived } from 'svelte/store';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import type { SavedSearch } from 'src/mandala-settings/state/settings-type';
     import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
