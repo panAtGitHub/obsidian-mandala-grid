@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Platform } from 'obsidian';
 import { DEFAULT_SETTINGS } from 'src/mandala-settings/state/default-settings';
 import {
+    captureMandalaUiState,
     createNewFileMandalaViewStateAction,
     persistCurrentMandalaViewState,
     restoreMandalaUiState,
@@ -9,6 +10,7 @@ import {
 } from 'src/mandala-settings/state/current-file/mandala-view-state';
 import type { PersistMandalaViewStateAction } from 'src/mandala-settings/state/settings-store-actions';
 import type { Settings } from 'src/mandala-settings/state/settings-type';
+import { defaultViewState } from 'src/stores/view/default-view-state';
 import type { MandalaView } from 'src/view/view';
 
 type ViewDispatchAction = {
@@ -331,6 +333,29 @@ describe('restoreMandalaUiState', () => {
         expect(viewDispatch.mock.calls[2]?.[0]).toEqual({
             type: 'view/mandala/focus-target/set',
             payload: { focusTarget },
+        });
+    });
+
+    it('captures and restores the week plan layout and selected rows', () => {
+        const { view, viewDispatch } = createTestView();
+        const viewState = defaultViewState('nx9');
+        viewState.ui.mandala.sceneState.nx9.weekPlan.layout = 'calendar';
+        viewState.ui.mandala.sceneState.nx9.weekPlan.calendarSlots = [4, 2, 4];
+
+        const snapshot = captureMandalaUiState(viewState);
+
+        expect(snapshot.weekPlanLayout).toBe('calendar');
+        expect(snapshot.weekCalendarSlots).toEqual([2, 4]);
+
+        restoreMandalaUiState(view, snapshot);
+
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-layout/set',
+            payload: { layout: 'calendar' },
+        });
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/mandala/week-calendar-slots/set',
+            payload: { slots: [2, 4] },
         });
     });
 });

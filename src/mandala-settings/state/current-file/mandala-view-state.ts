@@ -7,15 +7,25 @@ import {
 import { DEFAULT_NX9_ROWS_PER_PAGE } from 'src/mandala-settings/state/settings-type';
 import type { PersistMandalaViewStateAction } from 'src/mandala-settings/state/settings-store-actions';
 import type { Settings } from 'src/mandala-settings/state/settings-type';
-import { getMandalaWeekAnchorDate } from 'src/mandala-scenes/shared/scene-runtime';
+import {
+    getMandalaWeekAnchorDate,
+    getMandalaWeekCalendarSlots,
+    getMandalaWeekPlanLayout,
+} from 'src/mandala-scenes/shared/scene-runtime';
 import { canUseThreeByThreeThemeAsCenter } from 'src/mandala-scenes/view-3x3/subgrid-depth';
-import type { FocusTarget, ViewState } from 'src/stores/view/view-state-type';
+import type {
+    FocusTarget,
+    ViewState,
+    WeekPlanLayout,
+} from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
 
 export type MandalaUiStateSnapshot = {
     subgridTheme: string;
     focusTarget: FocusTarget | null;
     weekAnchorDate: string | null;
+    weekPlanLayout?: WeekPlanLayout;
+    weekCalendarSlots?: number[];
 };
 
 export const captureMandalaUiState = (
@@ -24,6 +34,8 @@ export const captureMandalaUiState = (
     subgridTheme: viewState.ui.mandala.subgridTheme ?? '1',
     focusTarget: viewState.ui.mandala.focusTarget,
     weekAnchorDate: getMandalaWeekAnchorDate(viewState),
+    weekPlanLayout: getMandalaWeekPlanLayout(viewState),
+    weekCalendarSlots: getMandalaWeekCalendarSlots(viewState),
 });
 
 export const getCurrentMandalaLayoutId = (
@@ -218,6 +230,18 @@ export const restoreMandalaUiState = (
         type: 'view/mandala/week-anchor-date/set',
         payload: { date: weekAnchorDate },
     });
+    if (nextState?.weekPlanLayout) {
+        view.viewStore.dispatch({
+            type: 'view/mandala/week-layout/set',
+            payload: { layout: nextState.weekPlanLayout },
+        });
+    }
+    if (nextState?.weekCalendarSlots) {
+        view.viewStore.dispatch({
+            type: 'view/mandala/week-calendar-slots/set',
+            payload: { slots: nextState.weekCalendarSlots },
+        });
+    }
     view.viewStore.dispatch({
         type: 'view/mandala/focus-target/set',
         payload: { focusTarget },

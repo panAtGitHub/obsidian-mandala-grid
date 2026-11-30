@@ -29,7 +29,9 @@ import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 import { DocumentStoreAction } from 'src/mandala-document/state/document-store-actions';
 import {
     DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
+    normalizeWeekPlanCalendarSlots,
     ViewState,
+    type WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
 import { ViewStoreAction } from 'src/stores/view/view-store-actions';
 import { defaultViewState } from 'src/stores/view/default-view-state';
@@ -96,6 +98,7 @@ import {
     getMandalaActiveCellNx9,
     getMandalaWeekAnchorDate,
     getMandalaActiveCellWeek7x9,
+    getMandalaWeekCalendarSlots,
     getMandalaWeekPlanLayout,
 } from 'src/mandala-scenes/shared/scene-runtime';
 import {
@@ -922,9 +925,12 @@ export class MandalaView extends TextFileView {
     }
 
     getState(): Record<string, unknown> {
+        const viewState = this.viewStore.getValue();
         return {
             ...super.getState(),
             mandalaMode: this.mandalaMode,
+            weekPlanLayout: getMandalaWeekPlanLayout(viewState),
+            weekCalendarSlots: getMandalaWeekCalendarSlots(viewState),
         };
     }
 
@@ -943,6 +949,21 @@ export class MandalaView extends TextFileView {
             this.viewStore.dispatch({
                 type: 'view/mandala/mode/set',
                 payload: { mode: nextMode },
+            });
+        }
+        const nextWeekPlanLayout = this.readWeekPlanLayoutFromState(state);
+        if (nextWeekPlanLayout) {
+            this.viewStore.dispatch({
+                type: 'view/mandala/week-layout/set',
+                payload: { layout: nextWeekPlanLayout },
+            });
+        }
+        const nextWeekCalendarSlots =
+            this.readWeekCalendarSlotsFromState(state);
+        if (nextWeekCalendarSlots) {
+            this.viewStore.dispatch({
+                type: 'view/mandala/week-calendar-slots/set',
+                payload: { slots: nextWeekCalendarSlots },
             });
         }
         await super.setState(state, result);
@@ -1012,6 +1033,9 @@ export class MandalaView extends TextFileView {
         this.debouncedLoadDocumentToStore.cancel();
         const saving = this.editSession.waitForSave();
         closeNodeEditor(this);
+        if (this.file?.path) {
+            this.persistMandalaUiState(this.file.path);
+        }
         this.resetWeekPlanPresentation();
         this.workingSetCooldown.cancel();
         const flushing =
@@ -1022,9 +1046,6 @@ export class MandalaView extends TextFileView {
         if (this.component) {
             await unmount(this.component);
             this.component = undefined;
-        }
-        if (this.file?.path) {
-            this.persistMandalaUiState(this.file.path);
         }
         this.activeFilePath = null;
         this.lastLoadedBody = '';
@@ -1804,6 +1825,22 @@ export class MandalaView extends TextFileView {
                 },
             });
         });
+    }
+
+    private readWeekPlanLayoutFromState(state: unknown): WeekPlanLayout | null {
+        if (!state || typeof state !== 'object') return null;
+        const layout = (state as { weekPlanLayout?: unknown }).weekPlanLayout;
+        return layout === 'grid' || layout === 'calendar' ? layout : null;
+    }
+
+    private readWeekCalendarSlotsFromState(state: unknown): number[] | null {
+        if (!state || typeof state !== 'object') return null;
+        const slots = (state as { weekCalendarSlots?: unknown })
+            .weekCalendarSlots;
+        if (!Array.isArray(slots)) return null;
+        return normalizeWeekPlanCalendarSlots(
+            slots.filter((slot): slot is number => typeof slot === 'number'),
+        );
     }
 
     persistCurrentMandalaLayout(layoutId: string) {
