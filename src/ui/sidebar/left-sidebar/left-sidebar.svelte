@@ -100,6 +100,7 @@
         ($limitPreviewHeight ? ' limit-card-height' : '')}
     class:is-desktop={!Platform.isMobile}
     class:is-open={animatedSidebarWidth > 0}
+    data-mode={$sidebarMode}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
 >
     <TabHeader mode={$sidebarMode} onChange={setMode} />
@@ -173,6 +174,12 @@
         & :global(.editor-container) {
             max-height: 65vh;
         }
+    }
+
+    /* Keep the two modes mutually exclusive while Svelte swaps the keyed panel. */
+    .sidebar[data-mode='cards'] :global(.saved-searches-container),
+    .sidebar[data-mode='search'] :global(.pinned-cards-container) {
+        display: none;
     }
 
     :global(.is-mobile) .sidebar {
