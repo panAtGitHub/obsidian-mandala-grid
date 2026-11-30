@@ -256,23 +256,26 @@
     }
 
     .week-calendar-day-header time {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
         color: var(--text-normal);
         font-variant-numeric: tabular-nums;
     }
 
     .week-calendar-day-header.is-today {
-        color: var(--text-accent);
+        color: var(--text-normal);
         font-weight: 600;
     }
 
     .week-calendar-day-header.is-today time::before {
         content: '●';
         display: inline-block;
-        margin-right: 4px;
         color: var(--text-accent);
         font-size: 1em;
         line-height: 1;
-        vertical-align: middle;
     }
 
     .week-calendar-day-header.is-outside-year {
