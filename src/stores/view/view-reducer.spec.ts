@@ -24,6 +24,14 @@ describe('viewReducer', () => {
         viewReducer(
             state,
             {
+                type: 'view/left-sidebar/set-card-display',
+                payload: { display: 'full' },
+            },
+            {} as MandalaGridDocument,
+        );
+        viewReducer(
+            state,
+            {
                 type: 'view/left-sidebar/set-search-key',
                 payload: { key: '⭕' },
             },
@@ -39,6 +47,7 @@ describe('viewReducer', () => {
         );
 
         expect(state.ui.leftSidebarMode).toBe('search');
+        expect(state.ui.leftSidebarCardDisplay).toBe('full');
         expect(state.ui.leftSidebarSearchKey).toBe('⭕');
         expect(state.ui.leftSidebarPinnedSortMode).toBe('colored');
     });

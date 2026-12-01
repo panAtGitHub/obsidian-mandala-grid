@@ -18,10 +18,9 @@
     } from 'src/mandala-display/palette/section-colors';
     import { MandalaColorIndicatorOpacityStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import { Palette, Pin } from 'lucide-svelte';
-    import type { ThemeTone } from 'src/mandala-display/contrast/readable-text-tone';
-    import { resolvePinnedItemColorStyle } from 'src/mandala-display/policies/pinned-item-color-style';
     import type { LeftSidebarPinnedSortMode } from 'src/stores/view/view-state-type';
     import { parseSidebarItemContent } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
+    import { resolveSidebarCardStyle } from 'src/ui/sidebar/left-sidebar/helpers/resolve-sidebar-card-style';
     import PinnedCardItem from './pinned-card-item.svelte';
 
     const view = getView();
@@ -31,12 +30,17 @@
     const sectionColors = SectionColorBySectionStore(view);
 
     const activePinnedCard = ActivePinnedCardStore(view);
+    const leftSidebarCardDisplay = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarCardDisplay,
+    );
 
     type PinnedItem = {
         nodeId: string;
         section: string;
         title: string;
         body: string;
+        fullBody: string;
         colorKey: string | null;
     };
 
@@ -64,7 +68,7 @@
             // eslint-disable-next-line svelte/prefer-svelte-reactivity
             const previewCache = new Map<
                 string,
-                { title: string; body: string }
+                { title: string; body: string; fullBody: string }
             >();
             const getPreview = (nodeId: string) => {
                 const cached = previewCache.get(nodeId);
@@ -85,6 +89,7 @@
                         section,
                         title: preview.title,
                         body: preview.body,
+                        fullBody: preview.fullBody,
                         colorKey: colorIndex[section] || null,
                     };
                 },
@@ -104,6 +109,7 @@
                         section,
                         title: preview.title,
                         body: preview.body,
+                        fullBody: preview.fullBody,
                         colorKey: key,
                     });
                 }
@@ -183,29 +189,6 @@
         setActiveSidebarNode(view, item.nodeId);
         navigateToSearchResult(item.section, view);
     };
-
-    const getThemeTone = (): ThemeTone =>
-        activeDocument.body.classList.contains('theme-dark') ? 'dark' : 'light';
-
-    const getThemeUnderlayColor = () =>
-        window
-            .getComputedStyle(activeDocument.body)
-            .getPropertyValue('--background-primary')
-            .trim();
-
-    const getPinnedItemStyle = (
-        section: string,
-        colors: Record<string, string>,
-        opacity: number,
-    ) => {
-        return resolvePinnedItemColorStyle({
-            section,
-            sectionColorsBySection: colors,
-            colorIndicatorOpacity: opacity,
-            themeTone: getThemeTone(),
-            themeUnderlayColor: getThemeUnderlayColor(),
-        });
-    };
 </script>
 
 <div class="pinned-cards-container" use:scrollActivePinnedNode>
@@ -247,9 +230,11 @@
                     section={item.section}
                     title={item.title}
                     body={item.body}
+                    fullBody={item.fullBody}
+                    displayMode={$leftSidebarCardDisplay}
                     selected={$activePinnedCard === item.nodeId}
                     hasColor={Boolean($sectionColors[item.section])}
-                    itemStyle={getPinnedItemStyle(
+                    itemStyle={resolveSidebarCardStyle(
                         item.section,
                         $sectionColors,
                         $colorIndicatorOpacity,

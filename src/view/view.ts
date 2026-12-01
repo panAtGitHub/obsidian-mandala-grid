@@ -1036,6 +1036,10 @@ export class MandalaView extends TextFileView {
                 payload: { mode: 'cards' },
             });
             this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-card-display',
+                payload: { display: 'summary' },
+            });
+            this.viewStore.dispatch({
                 type: 'view/left-sidebar/set-pinned-sort-mode',
                 payload: { mode: 'section' },
             });
@@ -1440,6 +1444,7 @@ export class MandalaView extends TextFileView {
             this.plugin.store.getValue().documents[
                 this.file.path
             ].documentStore;
+        this.documentSearch.bindDocumentStore(this.documentStore);
     };
 
     getEditingPane() {
@@ -1493,11 +1498,23 @@ export class MandalaView extends TextFileView {
             this.persistence.addCommitListener({
                 onSectionsCommitted: (path, edits) => {
                     if (this.getCurrentFilePath() !== path) return;
-                    this.documentSearch.applyCommittedEdits(edits);
+                    for (const peer of viewsByDocumentStore.get(
+                        this.documentStore,
+                    ) ?? [this]) {
+                        if (peer.getCurrentFilePath() === path) {
+                            peer.documentSearch.applyCommittedEdits(edits);
+                        }
+                    }
                 },
                 onStructureCommitted: (path) => {
                     if (this.getCurrentFilePath() !== path) return;
-                    this.documentSearch.applyCommittedStructure();
+                    for (const peer of viewsByDocumentStore.get(
+                        this.documentStore,
+                    ) ?? [this]) {
+                        if (peer.getCurrentFilePath() === path) {
+                            peer.documentSearch.applyCommittedStructure();
+                        }
+                    }
                 },
             });
     }

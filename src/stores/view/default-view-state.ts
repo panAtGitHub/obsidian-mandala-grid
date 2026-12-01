@@ -17,6 +17,7 @@ export const defaultViewState = (
     },
     ui: {
         leftSidebarMode: 'cards',
+        leftSidebarCardDisplay: 'summary',
         leftSidebarPinnedSortMode: 'section',
         leftSidebarSearchKey: '',
         controls: {

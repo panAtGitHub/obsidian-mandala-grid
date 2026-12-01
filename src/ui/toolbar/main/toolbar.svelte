@@ -1,5 +1,6 @@
 <script>
     import SearchToggle from './components/search-toggle.svelte';
+    import LeftSidebarCardDisplayToggle from './components/left-sidebar-card-display-toggle.svelte';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import { searchStore } from 'src/stores/view/derived/search-store';
     import SearchInput from './components/search-input.svelte';
@@ -134,6 +135,7 @@
             <LeftSidebarToggle />
             {#if $showLeftSidebar}
                 <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
+                <LeftSidebarCardDisplayToggle />
             {/if}
             <SearchToggle />
         </div>

@@ -106,6 +106,10 @@ export type ViewUIAction =
           payload: { mode: 'cards' | 'search' };
       }
     | {
+          type: 'view/left-sidebar/set-card-display';
+          payload: { display: 'summary' | 'full' };
+      }
+    | {
           type: 'view/left-sidebar/set-pinned-sort-mode';
           payload: { mode: LeftSidebarPinnedSortMode };
       }

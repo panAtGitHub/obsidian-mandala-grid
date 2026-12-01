@@ -3,9 +3,12 @@
     export let section: string;
     export let title: string;
     export let body = '';
+    export let fullBody = body;
+    export let displayMode: 'summary' | 'full' = 'summary';
     export let selected = false;
     export let hasColor = false;
     export let itemStyle = '';
+    export let scrollTarget = true;
     export let onClick: () => void;
 
     const handleKeydown = (event: KeyboardEvent) => {
@@ -18,9 +21,10 @@
 <div
     class="pinned-list-item"
     class:selected
+    class:full={displayMode === 'full'}
     class:has-color={hasColor}
     style={itemStyle}
-    id={nodeId}
+    id={scrollTarget ? nodeId : undefined}
     on:click={onClick}
     on:keydown={handleKeydown}
     role="button"
@@ -30,8 +34,13 @@
         <div class="section-path">{section}</div>
         <div class="pinned-title">{title}</div>
     </div>
-    {#if body}
-        <div class="content-preview">{body}</div>
+    {#if displayMode === 'full' ? fullBody : body}
+        <div
+            class:content-full={displayMode === 'full'}
+            class="content-preview"
+        >
+            {displayMode === 'full' ? fullBody : body}
+        </div>
     {/if}
 </div>
 
@@ -92,6 +101,13 @@
         max-width: 70%;
     }
 
+    .pinned-list-item.full .pinned-title {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .content-preview {
         font-size: 12px;
         color: inherit;
@@ -99,6 +115,13 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         line-height: 1.4;
+    }
+
+    .content-preview.content-full {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 
     :global(.theme-light) .pinned-list-item.has-color {

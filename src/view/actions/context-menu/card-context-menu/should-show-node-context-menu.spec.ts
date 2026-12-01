@@ -10,11 +10,22 @@ const createTarget = (matches: string[]) =>
 
 describe('shouldShowNodeContextMenu', () => {
     it('returns true for pinned list items in the left sidebar', () => {
-        const target = createTarget(['.pinned-list-item']);
+        const target = createTarget([
+            '.pinned-list .pinned-list-item',
+            '.pinned-list-item',
+        ]);
 
         expect(
             shouldShowNodeContextMenu({ target } as unknown as MouseEvent),
         ).toBe(true);
+    });
+
+    it('does not treat saved-search cards as pinned list items', () => {
+        const target = createTarget(['.saved-search-list .pinned-list-item']);
+
+        expect(
+            shouldShowNodeContextMenu({ target } as unknown as MouseEvent),
+        ).toBe(false);
     });
 
     it('returns true for mandala cards and simple cells', () => {

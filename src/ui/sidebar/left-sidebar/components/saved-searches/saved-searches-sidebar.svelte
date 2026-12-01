@@ -5,22 +5,33 @@
     import type { SavedSearch } from 'src/mandala-settings/state/settings-type';
     import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
     import { getSavedSearchKey } from 'src/mandala-settings/state/saved-searches';
-    import {
-        convertToMandalaResults,
-        navigateToSearchResult,
-        type MandalaSearchResult,
-    } from 'src/mandala-interaction/helpers/search-utils';
+    import { navigateToSearchResult } from 'src/mandala-interaction/helpers/search-utils';
+    import { compareSectionIds } from 'src/mandala-display/palette/section-colors';
     import { tx } from 'src/lang/translate';
     import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
+    import { SectionColorBySectionStore } from 'src/mandala-display/stores/section-colors-store';
+    import { MandalaColorIndicatorOpacityStore } from 'src/mandala-settings/state/derived/view-settings-store';
+    import { resolveSidebarCardStyle } from 'src/ui/sidebar/left-sidebar/helpers/resolve-sidebar-card-style';
     import {
         parseSidebarItemContent,
         type SidebarItemContent,
     } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
+    import type { NodeSearchResult } from 'src/stores/view/subscriptions/effects/document-search/document-search';
     import PinnedCardItem from '../pinned-cards/pinned-card-item.svelte';
 
     const view = getView();
     const activePinnedCard = ActivePinnedCardStore(view);
+    const leftSidebarCardDisplay = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarCardDisplay,
+    );
+    const sidebarMode = derived(
+        view.viewStore,
+        (state) => state.ui.leftSidebarMode,
+    );
+    const colorIndicatorOpacity = MandalaColorIndicatorOpacityStore(view);
+    const sectionColors = SectionColorBySectionStore(view);
     const sidebarSearchKey = derived(
         view.viewStore,
         (state) => state.ui.leftSidebarSearchKey,
@@ -39,8 +50,10 @@
     );
 
     let selectedSearch: SavedSearch | null = null;
-    let results: MandalaSearchResult[] = [];
-    let sidebarResults: Array<MandalaSearchResult & SidebarItemContent> = [];
+    let results: NodeSearchResult[] = [];
+    type SidebarSearchResult = NodeSearchResult &
+        SidebarItemContent & { section: string; nodeId: string };
+    let sidebarResults: SidebarSearchResult[] = [];
 
     $: searches = $savedSearchState.searches;
     $: selectedSearch =
@@ -58,21 +71,26 @@
             payload: { key: getSavedSearchKey(selectedSearch.query) },
         });
     }
-    $: results = selectedSearch
-        ? convertToMandalaResults(
-              view.documentSearch.searchSaved(
-                  selectedSearch.query,
-                  selectedSearch.match,
-              ),
-              selectedSearch.sort,
-          )
-        : [];
-    $: sidebarResults = results.map((result) => {
-        const content =
-            view.documentStore.getValue().document.content[result.nodeId]
-                ?.content ?? result.contentPreview;
-        return { ...result, ...parseSidebarItemContent(content) };
-    });
+    $: results =
+        $sidebarMode === 'search' && selectedSearch
+            ? Array.from(
+                  view.documentSearch
+                      .searchSaved(selectedSearch.query, selectedSearch.match)
+                      .values(),
+              ).sort((a, b) => {
+                  const order = compareSectionIds(
+                      a.item.sectionId,
+                      b.item.sectionId,
+                  );
+                  return selectedSearch?.sort === 'desc' ? -order : order;
+              })
+            : [];
+    $: sidebarResults = results.map((result) => ({
+        ...result,
+        section: result.item.sectionId,
+        nodeId: result.item.nodeId,
+        ...parseSidebarItemContent(result.item.content),
+    }));
 
     const selectSearch = (search: SavedSearch) => {
         view.viewStore.dispatch({
@@ -118,7 +136,7 @@
         view.viewStore.dispatch({ type: 'view/search/toggle-input' });
     };
 
-    const handleClick = (result: MandalaSearchResult) => {
+    const handleClick = (result: SidebarSearchResult) => {
         setActiveSidebarNode(view, result.nodeId);
         const navigated = navigateToSearchResult(result.section, view);
         if (
@@ -162,7 +180,16 @@
                         section={result.section}
                         title={result.title}
                         body={result.body}
+                        fullBody={result.fullBody}
+                        displayMode={$leftSidebarCardDisplay}
                         selected={$activePinnedCard === result.nodeId}
+                        hasColor={Boolean($sectionColors[result.section])}
+                        itemStyle={resolveSidebarCardStyle(
+                            result.section,
+                            $sectionColors,
+                            $colorIndicatorOpacity,
+                        )}
+                        scrollTarget={false}
                         onClick={() => handleClick(result)}
                     />
                 {/each}

@@ -637,6 +637,7 @@ export const englishMessages = {
     无匹配结果: 'No matching results',
     搜索操作: 'Search actions',
     格子: 'Cells',
+    全文: 'Full text',
     移除当前搜索: 'Remove current search',
     还没有固定的搜索: 'No saved searches',
     添加搜索: 'Add search',

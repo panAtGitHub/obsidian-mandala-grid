@@ -238,6 +238,11 @@ const handlers: Record<string, ViewActionHandler> = {
         state.ui.leftSidebarMode = action.payload.mode;
         state.ui = { ...state.ui };
     },
+    'view/left-sidebar/set-card-display': (state, action) => {
+        if (action.type !== 'view/left-sidebar/set-card-display') return;
+        state.ui.leftSidebarCardDisplay = action.payload.display;
+        state.ui = { ...state.ui };
+    },
     'view/left-sidebar/set-pinned-sort-mode': (state, action) => {
         if (action.type !== 'view/left-sidebar/set-pinned-sort-mode') return;
         state.ui.leftSidebarPinnedSortMode = action.payload.mode;

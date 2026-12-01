@@ -29,28 +29,42 @@ const STRUCTURAL_ACTIONS = new Set<DocumentStoreAction['type']>([
 
 export class DocumentSearch {
     constructor(private view: MandalaView) {
-        this.cachedSearches =
-            cachedSearchesByDocument.get(view.documentStore) ??
-            new Map<string, CachedSearch>();
-        cachedSearchesByDocument.set(view.documentStore, this.cachedSearches);
-        this.savedSearchRevision =
-            savedSearchRevisionsByDocument.get(view.documentStore) ??
-            writable(0);
-        savedSearchRevisionsByDocument.set(
-            view.documentStore,
-            this.savedSearchRevision,
-        );
+        this.bindDocumentStore(view.documentStore);
     }
     private fuse: Fuse<SearchItem> | null = null;
     private fuzzySearch = false;
     private readonly fuses = new Map<boolean, Fuse<SearchItem>>();
     private readonly committedFuses = new Map<boolean, Fuse<SearchItem>>();
-    private readonly cachedSearches: Map<string, CachedSearch>;
-    readonly savedSearchRevision: Writable<number>;
+    private cachedSearches!: Map<string, CachedSearch>;
+    savedSearchRevision!: Writable<number>;
     private collection = new Map<string, SearchItem>();
     private committedCollection = new Map<string, SearchItem>();
     private collectionInitialized = false;
     private committedCollectionInitialized = false;
+
+    bindDocumentStore = (documentStore: object) => {
+        if (this.documentStoreKey === documentStore) return;
+        this.documentStoreKey = documentStore;
+        this.cachedSearches =
+            cachedSearchesByDocument.get(documentStore) ??
+            new Map<string, CachedSearch>();
+        cachedSearchesByDocument.set(documentStore, this.cachedSearches);
+        this.savedSearchRevision =
+            savedSearchRevisionsByDocument.get(documentStore) ?? writable(0);
+        savedSearchRevisionsByDocument.set(
+            documentStore,
+            this.savedSearchRevision,
+        );
+        this.collection.clear();
+        this.committedCollection.clear();
+        this.fuses.clear();
+        this.committedFuses.clear();
+        this.fuse = null;
+        this.collectionInitialized = false;
+        this.committedCollectionInitialized = false;
+    };
+
+    private documentStoreKey: object | null = null;
 
     private buildCollectionFromDocument = (
         documentState: DocumentState,

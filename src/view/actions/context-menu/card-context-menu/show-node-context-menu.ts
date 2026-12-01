@@ -22,8 +22,7 @@ const getContextMenuContext = (
     const documentStore = view.documentStore;
     const documentState = documentStore.getValue();
     const isPinned =
-        isInSidebar ||
-        documentState.pinnedNodes.Ids.includes(activeNode);
+        isInSidebar || documentState.pinnedNodes.Ids.includes(activeNode);
 
     const hasChildren = documentState.meta.groupParentIds.has(activeNode);
     return {
@@ -42,7 +41,7 @@ export const showNodeContextMenu = (
     const target = event.target as HTMLElement | null;
     if (!target) return;
     const closestCardElement = target.closest(
-        '.mandala-card, .simple-cell, .pinned-list-item',
+        '.mandala-card, .simple-cell, .pinned-list .pinned-list-item',
     );
     if (!(closestCardElement instanceof HTMLElement)) return;
 
@@ -51,7 +50,9 @@ export const showNodeContextMenu = (
     if (textIsSelected()) return;
 
     const isInSidebar = Boolean(target.closest('.sidebar'));
-    const isPinnedListItem = closestCardElement.hasClass('pinned-list-item');
+    const isPinnedListItem = Boolean(
+        closestCardElement.closest('.pinned-list'),
+    );
     const targetNodeId = closestCardElement.id;
 
     const targetIsActive = isPinnedListItem
