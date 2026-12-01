@@ -22,6 +22,7 @@
     import { resolvePinnedItemColorStyle } from 'src/mandala-display/policies/pinned-item-color-style';
     import type { LeftSidebarPinnedSortMode } from 'src/stores/view/view-state-type';
     import { parseSidebarItemContent } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
+    import PinnedCardItem from './pinned-card-item.svelte';
 
     const view = getView();
     const pinnedNodesArray = PinnedNodesStore(view);
@@ -183,12 +184,6 @@
         navigateToSearchResult(item.section, view);
     };
 
-    const handleKeydown = (event: KeyboardEvent, item: PinnedItem) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        handleClick(item);
-    };
-
     const getThemeTone = (): ThemeTone =>
         activeDocument.body.classList.contains('theme-dark') ? 'dark' : 'light';
 
@@ -247,29 +242,20 @@
         </div>
         <div class="pinned-list">
             {#each pinnedItems as item (item.nodeId)}
-                <div
-                    class="pinned-list-item"
-                    class:selected={$activePinnedCard === item.nodeId}
-                    class:has-color={Boolean($sectionColors[item.section])}
-                    style={getPinnedItemStyle(
+                <PinnedCardItem
+                    nodeId={item.nodeId}
+                    section={item.section}
+                    title={item.title}
+                    body={item.body}
+                    selected={$activePinnedCard === item.nodeId}
+                    hasColor={Boolean($sectionColors[item.section])}
+                    itemStyle={getPinnedItemStyle(
                         item.section,
                         $sectionColors,
                         $colorIndicatorOpacity,
                     )}
-                    id={item.nodeId}
-                    on:click={() => handleClick(item)}
-                    on:keydown={(event) => handleKeydown(event, item)}
-                    role="button"
-                    tabindex="0"
-                >
-                    <div class="pinned-header">
-                        <div class="section-path">{item.section}</div>
-                        <div class="pinned-title">{item.title}</div>
-                    </div>
-                    {#if item.body}
-                        <div class="content-preview">{item.body}</div>
-                    {/if}
-                </div>
+                    onClick={() => handleClick(item)}
+                />
             {/each}
         </div>
     {:else}

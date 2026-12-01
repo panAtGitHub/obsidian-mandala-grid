@@ -17,6 +17,7 @@
         parseSidebarItemContent,
         type SidebarItemContent,
     } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
+    import PinnedCardItem from '../pinned-cards/pinned-card-item.svelte';
 
     const view = getView();
     const activePinnedCard = ActivePinnedCardStore(view);
@@ -128,15 +129,6 @@
             view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
         }
     };
-
-    const handleKeydown = (
-        event: KeyboardEvent,
-        result: MandalaSearchResult,
-    ) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        handleClick(result);
-    };
 </script>
 
 <div class="saved-searches-container">
@@ -165,22 +157,14 @@
         {#if results.length > 0}
             <div class="saved-search-list" role="listbox">
                 {#each sidebarResults as result (result.section)}
-                    <div
-                        class="pinned-list-item"
-                        class:selected={$activePinnedCard === result.nodeId}
-                        on:click={() => handleClick(result)}
-                        on:keydown={(event) => handleKeydown(event, result)}
-                        role="button"
-                        tabindex="0"
-                    >
-                        <div class="pinned-header">
-                            <div class="section-path">{result.section}</div>
-                            <div class="pinned-title">{result.title}</div>
-                        </div>
-                        {#if result.body}
-                            <div class="content-preview">{result.body}</div>
-                        {/if}
-                    </div>
+                    <PinnedCardItem
+                        nodeId={result.nodeId}
+                        section={result.section}
+                        title={result.title}
+                        body={result.body}
+                        selected={$activePinnedCard === result.nodeId}
+                        onClick={() => handleClick(result)}
+                    />
                 {/each}
             </div>
         {:else}
