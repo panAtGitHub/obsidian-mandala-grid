@@ -8,10 +8,14 @@
     import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
     import NoItems from '../no-items/no-items.svelte';
     import { scrollActivePinnedNode } from 'src/ui/sidebar/left-sidebar/components/pinned-cards/actions/scroll-active-pinned-node';
-    import { navigateToSearchResult } from 'src/mandala-interaction/helpers/search-utils';
+    import {
+        navigateToSearchResult,
+        previewSearchResult,
+    } from 'src/mandala-interaction/helpers/search-utils';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
     import { focusContainer } from 'src/stores/view/subscriptions/effects/focus-container';
     import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
+    import { isMandalaEditing } from 'src/view/helpers/editor-focus-state';
     import {
         CurrentFileSectionColorMapStore,
         SectionColorBySectionStore,
@@ -262,6 +266,13 @@
         focusedNodeId = item.nodeId;
         if (Platform.isMobile) confirmItem(item);
     };
+
+    const previewItem = (section: string) => {
+        if (Platform.isMobile || !view.isActive || isMandalaEditing(view)) {
+            return;
+        }
+        previewSearchResult(section, view);
+    };
 </script>
 
 <div class="pinned-cards-container" use:scrollActivePinnedNode>
@@ -328,6 +339,7 @@
                     onClick={() => handleClick(item)}
                     onItemFocus={() => handleItemFocus(item.nodeId)}
                     onItemConfirm={() => confirmItem(item)}
+                    onItemPreview={previewItem}
                 />
             {/each}
         </div>

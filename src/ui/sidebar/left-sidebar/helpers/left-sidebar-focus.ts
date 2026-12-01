@@ -2,8 +2,17 @@ import type { MandalaView } from 'src/view/view';
 
 export const LEFT_SIDEBAR_FOCUS_EVENT = 'mandala:left-sidebar-focus';
 
-export const requestLeftSidebarFocus = (view: MandalaView) => {
-    view.contentEl.dispatchEvent(new CustomEvent(LEFT_SIDEBAR_FOCUS_EVENT));
+export type LeftSidebarFocusIntent = 'first' | 'return';
+
+export const requestLeftSidebarFocus = (
+    view: MandalaView,
+    intent: LeftSidebarFocusIntent = 'first',
+) => {
+    view.contentEl.dispatchEvent(
+        new CustomEvent(LEFT_SIDEBAR_FOCUS_EVENT, {
+            detail: { intent },
+        }),
+    );
 };
 
 const getSidebarItems = (listElement: HTMLElement | undefined) =>
@@ -16,15 +25,15 @@ const getSidebarItems = (listElement: HTMLElement | undefined) =>
 export const focusSidebarItem = (
     listElement: HTMLElement | undefined,
     nodeId: string,
-) => {
+): HTMLElement | null => {
     const item = getSidebarItems(listElement).find(
         (element) => element.dataset.nodeId === nodeId,
     );
-    if (!item) return false;
+    if (!item) return null;
 
     item.focus({ preventScroll: true });
     item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    return true;
+    return item.ownerDocument.activeElement === item ? item : null;
 };
 
 export const moveSidebarFocus = (

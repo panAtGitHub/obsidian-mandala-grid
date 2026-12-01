@@ -6,13 +6,17 @@
     import type { SavedSearch } from 'src/mandala-settings/state/settings-type';
     import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
     import { getSavedSearchKey } from 'src/mandala-settings/state/saved-searches';
-    import { navigateToSearchResult } from 'src/mandala-interaction/helpers/search-utils';
+    import {
+        navigateToSearchResult,
+        previewSearchResult,
+    } from 'src/mandala-interaction/helpers/search-utils';
     import { compareSectionIds } from 'src/mandala-display/palette/section-colors';
     import { tx } from 'src/lang/translate';
     import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
     import { focusContainer } from 'src/stores/view/subscriptions/effects/focus-container';
     import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
+    import { isMandalaEditing } from 'src/view/helpers/editor-focus-state';
     import { SectionColorBySectionStore } from 'src/mandala-display/stores/section-colors-store';
     import { MandalaColorIndicatorOpacityStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import { resolveSidebarCardStyle } from 'src/ui/sidebar/left-sidebar/helpers/resolve-sidebar-card-style';
@@ -212,6 +216,13 @@
         focusedNodeId = result.nodeId;
         if (Platform.isMobile) confirmItem(result);
     };
+
+    const previewItem = (section: string) => {
+        if (Platform.isMobile || !view.isActive || isMandalaEditing(view)) {
+            return;
+        }
+        previewSearchResult(section, view);
+    };
 </script>
 
 <div class="saved-searches-container">
@@ -272,6 +283,7 @@
                         onClick={() => handleClick(result)}
                         onItemFocus={() => handleItemFocus(result.nodeId)}
                         onItemConfirm={() => confirmItem(result)}
+                        onItemPreview={previewItem}
                     />
                 {/each}
             </div>

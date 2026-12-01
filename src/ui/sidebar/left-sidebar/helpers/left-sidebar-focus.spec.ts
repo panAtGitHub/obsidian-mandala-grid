@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     focusSidebarItem,
     moveSidebarFocus,
+    requestLeftSidebarFocus,
     reconcileSidebarFocus,
 } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
@@ -35,13 +36,30 @@ describe('left sidebar focus helpers', () => {
     it('focuses the requested item without changing list data', () => {
         const list = createList();
 
-        expect(focusSidebarItem(list, 'two')).toBe(true);
+        expect(focusSidebarItem(list, 'two')?.dataset.nodeId).toBe('two');
         expect(document.activeElement?.getAttribute('data-node-id')).toBe(
             'two',
         );
-        expect(focusSidebarItem(list, 'missing')).toBe(false);
+        expect(focusSidebarItem(list, 'missing')).toBeNull();
 
         list.remove();
+    });
+
+    it('dispatches the requested focus intent', () => {
+        const content = document.createElement('div');
+        const view = { contentEl: content };
+        const listener = vi.fn<[Event], void>();
+        content.addEventListener(
+            'mandala:left-sidebar-focus',
+            listener as EventListener,
+        );
+
+        requestLeftSidebarFocus(view as never, 'return');
+
+        expect(listener).toHaveBeenCalledOnce();
+        expect((listener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
+            intent: 'return',
+        });
     });
 
     it('keeps the current row or chooses its nearest surviving row', () => {

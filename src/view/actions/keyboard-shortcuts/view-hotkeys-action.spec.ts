@@ -6,9 +6,18 @@ import { viewHotkeysAction } from 'src/view/actions/keyboard-shortcuts/view-hotk
 import { viewHotkeys } from 'src/view/actions/keyboard-shortcuts/helpers/commands/update-view-hotkeys-dictionary';
 import { getUsedHotkeys } from 'src/obsidian/helpers/get-used-hotkeys';
 import { isMacLike } from 'src/view/actions/keyboard-shortcuts/helpers/keyboard-events/mod-key';
+import { requestLeftSidebarFocus } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
 vi.mock('src/obsidian/helpers/get-used-hotkeys', () => ({
     getUsedHotkeys: vi.fn(() => new Map<string, string>()),
+}));
+
+vi.mock('src/view/actions/on-escape/helpers/handle-escape-key', () => ({
+    handleEscapeKey: vi.fn(() => false),
+}));
+
+vi.mock('src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus', () => ({
+    requestLeftSidebarFocus: vi.fn(),
 }));
 
 type ScopeHandler = (event: KeyboardEvent) => false | void;
@@ -22,6 +31,13 @@ type ScopeStub = {
 
 type ViewStub = {
     scope: ScopeStub;
+    contentEl: HTMLElement;
+    isActive: boolean;
+    plugin: {
+        settings: {
+            getValue: () => { view: { showLeftSidebar: boolean } };
+        };
+    };
     viewStore: {
         getValue: () => {
             document: {
@@ -38,12 +54,20 @@ describe('viewHotkeysAction', () => {
     beforeEach(() => {
         viewHotkeys.current = {};
         vi.mocked(getUsedHotkeys).mockReturnValue(new Map());
+        vi.mocked(requestLeftSidebarFocus).mockReset();
     });
 
     const createView = (): ViewStub => ({
         scope: {
             register: vi.fn<[unknown, unknown, ScopeHandler], ScopeHandler>(),
             unregister: vi.fn<[ScopeHandler], void>(),
+        },
+        contentEl: document.createElement('div'),
+        isActive: true,
+        plugin: {
+            settings: {
+                getValue: () => ({ view: { showLeftSidebar: true } }),
+            },
         },
         viewStore: {
             getValue: () => ({
@@ -214,5 +238,72 @@ describe('viewHotkeysAction', () => {
         expect(handler(event)).toBe(false);
         expect(callback).toHaveBeenCalledOnce();
         action.destroy();
+    });
+
+    it('returns focus to the left sidebar from the active grid', () => {
+        const target = document.createElement('div');
+        target.tabIndex = -1;
+        document.body.appendChild(target);
+        target.focus();
+
+        const view = createView();
+        view.contentEl = target;
+        const action = viewHotkeysAction(target, { view: view as never });
+        const event = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+        });
+
+        target.dispatchEvent(event);
+
+        expect(requestLeftSidebarFocus).toHaveBeenCalledWith(view, 'return');
+        expect(event.defaultPrevented).toBe(true);
+
+        action.destroy();
+        target.remove();
+    });
+
+    it('does not return focus after the scope consumes Escape for editing', () => {
+        const target = document.createElement('div');
+        target.tabIndex = -1;
+        document.body.appendChild(target);
+        target.focus();
+
+        const view = createView();
+        let editing: string | null = 'node-1';
+        view.viewStore.getValue = () => ({
+            document: { editing: { activeNodeId: editing } },
+        });
+        viewHotkeys.current.ESCAPE = {
+            name: 'save_changes_and_exit_card',
+            callback: () => {
+                editing = null;
+            },
+            editorState: 'editor-on',
+            group: '编辑',
+        };
+        view.contentEl = target;
+        let registeredScopeHandler: ScopeHandler | null = null;
+        view.scope.register = vi.fn((_mods, _key, handler) => {
+            registeredScopeHandler = handler;
+            return handler;
+        });
+        const action = viewHotkeysAction(target, { view: view as never });
+        const scopeHandler = registeredScopeHandler as unknown as ScopeHandler;
+        const event = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: true,
+            cancelable: true,
+        });
+
+        expect(scopeHandler(event)).toBe(false);
+        target.dispatchEvent(event);
+
+        expect(editing).toBeNull();
+        expect(requestLeftSidebarFocus).not.toHaveBeenCalled();
+
+        action.destroy();
+        target.remove();
     });
 });

@@ -8,7 +8,10 @@
     import { Platform } from 'obsidian';
     import SavedSearches from 'src/ui/sidebar/left-sidebar/components/saved-searches/saved-searches-sidebar.svelte';
     import type { SidebarMode } from './components/tab-header/tab-header.svelte';
-    import { LEFT_SIDEBAR_FOCUS_EVENT } from './helpers/left-sidebar-focus';
+    import {
+        LEFT_SIDEBAR_FOCUS_EVENT,
+        type LeftSidebarFocusIntent,
+    } from './helpers/left-sidebar-focus';
 
     const MIN_WIDTH = 250;
     // used to animate using CSS transition width, can go to 0
@@ -23,7 +26,7 @@
     const showSidebarStore = ShowLeftSidebarStore(view);
     let sidebarElement: HTMLDivElement;
     let focusRequestId = 0;
-    let focusSidebarList: (() => void) | null = null;
+    let focusSidebarList: ((event: Event) => void) | null = null;
     const modeStore = writable<SidebarMode>(
         view.viewStore.getValue().ui.leftSidebarMode,
     );
@@ -34,6 +37,39 @@
         modeStore.set(nextMode);
         if (sidebarElement) sidebarElement.dataset.mode = nextMode;
     });
+
+    const resolveFocusTarget = (intent: LeftSidebarFocusIntent) => {
+        const panelSelector =
+            mode === 'cards' ? '.sidebar-cards-panel' : '.sidebar-search-panel';
+        const panel = sidebarElement.querySelector<HTMLElement>(panelSelector);
+        if (!panel) return null;
+
+        if (intent === 'return') {
+            const selectedItem = panel.querySelector<HTMLElement>(
+                '.pinned-list-item.selected',
+            );
+            if (selectedItem) return selectedItem;
+        }
+
+        const firstItem = panel.querySelector<HTMLElement>('.pinned-list-item');
+        if (firstItem) return firstItem;
+
+        if (mode === 'search') {
+            return (
+                panel.querySelector<HTMLElement>(
+                    '.saved-search-tabs button.active',
+                ) ??
+                panel.querySelector<HTMLElement>(
+                    '.saved-search-empty-state button',
+                ) ??
+                panel.querySelector<HTMLElement>('.saved-search-tabs button')
+            );
+        }
+
+        return view.contentEl.querySelector<HTMLElement>(
+            '.sidebar-mode-switch button.active',
+        );
+    };
 
     const unsub = showSidebarStore.subscribe((show) => {
         if (show) {
@@ -47,26 +83,32 @@
     });
 
     onMount(() => {
-        focusSidebarList = () => {
+        focusSidebarList = (event) => {
             if (Platform.isMobile) return;
+            const intent =
+                event instanceof CustomEvent &&
+                event.detail?.intent === 'return'
+                    ? 'return'
+                    : 'first';
             const requestId = ++focusRequestId;
+            const ownerDocument = view.contentEl.ownerDocument;
+            const activeElementAtRequest = ownerDocument.activeElement;
+            const filePathAtRequest = view.getCurrentFilePath();
             void tick().then(() => {
                 if (
                     requestId !== focusRequestId ||
                     !sidebarElement ||
-                    !view.plugin.settings.getValue().view.showLeftSidebar
+                    !view.plugin.settings.getValue().view.showLeftSidebar ||
+                    view.getCurrentFilePath() !== filePathAtRequest ||
+                    (intent === 'return' &&
+                        activeElementAtRequest &&
+                        ownerDocument.activeElement !==
+                            activeElementAtRequest &&
+                        ownerDocument.activeElement !== view.contentEl)
                 ) {
                     return;
                 }
-                const panelSelector =
-                    mode === 'cards'
-                        ? '.sidebar-cards-panel'
-                        : '.sidebar-search-panel';
-                sidebarElement
-                    .querySelector<HTMLElement>(
-                        `${panelSelector} .pinned-list-item`,
-                    )
-                    ?.focus();
+                resolveFocusTarget(intent)?.focus();
             });
         };
         view.contentEl.addEventListener(

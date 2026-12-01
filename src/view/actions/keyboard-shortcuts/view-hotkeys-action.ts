@@ -11,6 +11,16 @@ import {
 } from 'src/view/actions/keyboard-shortcuts/helpers/should-handle-view-hotkey';
 import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
 import { getUsedHotkeys } from 'src/obsidian/helpers/get-used-hotkeys';
+import { Platform } from 'obsidian';
+import { isMandalaEditing } from 'src/view/helpers/editor-focus-state';
+import { requestLeftSidebarFocus } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
+
+const isEditableTarget = (target: HTMLElement) =>
+    target.localName === 'input' ||
+    target.localName === 'textarea' ||
+    target.isContentEditable ||
+    target.getAttribute('contenteditable') === '' ||
+    target.getAttribute('contenteditable') === 'true';
 
 export const viewHotkeysAction = (
     target: HTMLElement,
@@ -23,6 +33,7 @@ export const viewHotkeysAction = (
     const state = {
         shift: false,
     };
+    const scopeHandledEscapeEvents = new WeakSet<KeyboardEvent>();
     const tryRunEditingHotkeyCommand = (event: KeyboardEvent) => {
         if (!isEditing(view)) return false;
         return tryRunHotkeyCommand(event);
@@ -76,12 +87,18 @@ export const viewHotkeysAction = (
                 return;
             }
             if (tryRunEditingHotkeyCommand(event)) {
+                if (event.key === 'Escape') {
+                    scopeHandledEscapeEvents.add(event);
+                }
                 return false;
             }
             if (!shouldHandleViewHotkey(event)) {
                 return;
             }
             if (tryRunHotkeyCommand(event)) {
+                if (event.key === 'Escape') {
+                    scopeHandledEscapeEvents.add(event);
+                }
                 return false;
             }
         });
@@ -102,8 +119,36 @@ export const viewHotkeysAction = (
 
         // 如果没有匹配到命令，或者是 Escape 键
         if (event.key === 'Escape') {
+            if (scopeHandledEscapeEvents.delete(event)) return;
             const contain = handleEscapeKey(view);
             if (contain) return;
+
+            const targetEl =
+                event.target instanceof HTMLElement ? event.target : null;
+            const isInsideView =
+                targetEl !== null && view.contentEl.contains(targetEl);
+            const canReturnFocus =
+                !Platform.isMobile &&
+                view.isActive &&
+                view.plugin.settings.getValue().view.showLeftSidebar &&
+                !isMandalaEditing(view) &&
+                !event.defaultPrevented &&
+                !event.repeat &&
+                !event.isComposing &&
+                !event.altKey &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                isInsideView &&
+                targetEl !== null &&
+                !isEditableTarget(targetEl) &&
+                !isReadonlyPreviewDialogTarget(targetEl) &&
+                !targetEl.closest('.sidebar, .sidebar-mode-switch');
+            if (canReturnFocus) {
+                event.preventDefault();
+                event.stopPropagation();
+                requestLeftSidebarFocus(view, 'return');
+                return;
+            }
         }
 
         const targetEl = event.target as HTMLElement;

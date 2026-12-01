@@ -17,10 +17,18 @@
     export let tabIndex = 0;
     export let onItemFocus: () => void = () => undefined;
     export let onItemConfirm: () => void = () => undefined;
+    export let onItemPreview: (section: string) => void = () => undefined;
     export let onClick: () => void;
 
     const handleKeydown = (event: KeyboardEvent) => {
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        if (
+            (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            !event.isComposing
+        ) {
             event.preventDefault();
             event.stopPropagation();
             const currentItem = event.currentTarget;
@@ -30,11 +38,14 @@
                 currentItem.dataset.nodeId ?? null,
                 event.key === 'ArrowUp' ? -1 : 1,
             );
-            if (nextNodeId) {
-                focusSidebarItem(
+            if (nextNodeId && nextNodeId !== currentItem.dataset.nodeId) {
+                const nextItem = focusSidebarItem(
                     currentItem.parentElement ?? undefined,
                     nextNodeId,
                 );
+                if (nextItem?.dataset.section) {
+                    onItemPreview(nextItem.dataset.section);
+                }
             }
             return;
         }
@@ -61,6 +72,7 @@
     style={itemStyle}
     id={scrollTarget ? nodeId : undefined}
     data-node-id={nodeId}
+    data-section={section}
     aria-selected={selected}
     on:click={onClick}
     on:focus={onItemFocus}
