@@ -1,6 +1,7 @@
 const HOTKEY_EXCLUDED_SELECTOR = '.mandala-search-results';
 const ACTIVE_SEARCH_NAVIGATION_SELECTOR =
     '.mandala-search-results[data-keyboard-navigation-active="true"]';
+const LEFT_SIDEBAR_SELECTOR = '.sidebar, .sidebar-mode-switch';
 
 const isEditableTarget = (target: HTMLElement) =>
     target.localName === 'input' ||
@@ -29,6 +30,23 @@ const resolveEventTarget = (event: KeyboardEvent): HTMLElement | null => {
         : null;
 };
 
+export const shouldYieldToLeftSidebarHotkey = (
+    event: KeyboardEvent,
+): boolean => {
+    const target = resolveEventTarget(event);
+    if (!target?.closest(LEFT_SIDEBAR_SELECTOR)) return false;
+
+    return (
+        (event.key === 'ArrowUp' ||
+            event.key === 'ArrowDown' ||
+            event.key === 'Enter' ||
+            event.key === ' ') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey
+    );
+};
+
 export const shouldHandleViewHotkey = (event: KeyboardEvent): boolean => {
     const target = resolveEventTarget(event);
     if (!target) {
@@ -36,6 +54,10 @@ export const shouldHandleViewHotkey = (event: KeyboardEvent): boolean => {
     }
 
     if (isEditableTarget(target)) {
+        return false;
+    }
+
+    if (target.closest(LEFT_SIDEBAR_SELECTOR)) {
         return false;
     }
 

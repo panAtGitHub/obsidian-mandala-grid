@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { Platform } from 'obsidian';
+    import { tick } from 'svelte';
     import { tx } from 'src/lang/translate';
     import { derived } from 'svelte/store';
     import { PinnedNodesStore } from 'src/mandala-display/stores/document-derived-stores';
@@ -8,6 +10,8 @@
     import { scrollActivePinnedNode } from 'src/ui/sidebar/left-sidebar/components/pinned-cards/actions/scroll-active-pinned-node';
     import { navigateToSearchResult } from 'src/mandala-interaction/helpers/search-utils';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
+    import { focusContainer } from 'src/stores/view/subscriptions/effects/focus-container';
+    import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
     import {
         CurrentFileSectionColorMapStore,
         SectionColorBySectionStore,
@@ -21,6 +25,11 @@
     import type { LeftSidebarPinnedSortMode } from 'src/stores/view/view-state-type';
     import { parseSidebarItemContent } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
     import { resolveSidebarCardStyle } from 'src/ui/sidebar/left-sidebar/helpers/resolve-sidebar-card-style';
+    import {
+        focusSidebarItem,
+        reconcileSidebarFocus,
+        requestLeftSidebarFocus,
+    } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
     import PinnedCardItem from './pinned-card-item.svelte';
 
     const view = getView();
@@ -137,11 +146,15 @@
         }
     }
 
-    const setSortMode = (mode: LeftSidebarPinnedSortMode) => {
+    const setSortMode = (
+        mode: LeftSidebarPinnedSortMode,
+        focusList = false,
+    ) => {
         view.viewStore.dispatch({
             type: 'view/left-sidebar/set-pinned-sort-mode',
             payload: { mode },
         });
+        if (focusList) requestLeftSidebarFocus(view);
     };
 
     const getColorRank = (colorKey: string | null) => {
@@ -185,9 +198,69 @@
                         getPinnedOrder($pinnedState.orderMap, b.section),
                 );
 
+    let listElement: HTMLDivElement;
+    let focusedNodeId: string | null = null;
+    let previousNodeIds: string[] = [];
+
+    $: {
+        const nextNodeIds = pinnedItems.map((item) => item.nodeId);
+        const nextFocusedNodeId = reconcileSidebarFocus(
+            focusedNodeId,
+            previousNodeIds,
+            nextNodeIds,
+        );
+        if (nextFocusedNodeId !== focusedNodeId) {
+            focusedNodeId = nextFocusedNodeId;
+            if (nextFocusedNodeId) {
+                void tick().then(() => {
+                    focusSidebarItem(listElement, nextFocusedNodeId);
+                });
+            }
+        }
+        previousNodeIds = nextNodeIds;
+    }
+
+    const handleItemFocus = (nodeId: string) => {
+        focusedNodeId = nodeId;
+    };
+
+    const handleFocusOut = (event: FocusEvent) => {
+        const nextTarget = event.relatedTarget;
+        if (
+            !(nextTarget instanceof Node) ||
+            !listElement?.contains(nextTarget)
+        ) {
+            focusedNodeId = null;
+        }
+    };
+
+    const confirmItem = (item: PinnedItem) => {
+        if (!Platform.isMobile) {
+            const editing = view.viewStore.getValue().document.editing;
+            if (editing.activeNodeId && editing.activeNodeId !== item.nodeId) {
+                closeNodeEditor(view);
+            }
+        }
+
+        if (!navigateToSearchResult(item.section, view)) return;
+
+        const nodeId =
+            view.documentStore.getValue().sections.section_id[item.section] ??
+            item.nodeId;
+        setActiveSidebarNode(view, nodeId);
+        if (!Platform.isMobile) focusContainer(view);
+
+        if (
+            Platform.isMobile &&
+            view.plugin.settings.getValue().view.showLeftSidebar
+        ) {
+            view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
+        }
+    };
+
     const handleClick = (item: PinnedItem) => {
-        setActiveSidebarNode(view, item.nodeId);
-        navigateToSearchResult(item.section, view);
+        focusedNodeId = item.nodeId;
+        if (Platform.isMobile) confirmItem(item);
     };
 </script>
 
@@ -197,7 +270,7 @@
             {#if hasPinnedItems}
                 <button
                     class:active={sortMode === 'section'}
-                    on:click={() => setSortMode('section')}
+                    on:click={() => setSortMode('section', true)}
                     type="button"
                 >
                     <Pin class="svg-icon" size="12" />
@@ -205,7 +278,7 @@
                 </button>
                 <button
                     class:active={sortMode === 'color'}
-                    on:click={() => setSortMode('color')}
+                    on:click={() => setSortMode('color', true)}
                     type="button"
                 >
                     <Pin class="svg-icon" size="12" />
@@ -215,7 +288,7 @@
             {#if hasColoredItems}
                 <button
                     class:active={sortMode === 'colored'}
-                    on:click={() => setSortMode('colored')}
+                    on:click={() => setSortMode('colored', true)}
                     type="button"
                 >
                     <Palette class="svg-icon" size="12" />
@@ -223,7 +296,11 @@
                 </button>
             {/if}
         </div>
-        <div class="pinned-list">
+        <div
+            bind:this={listElement}
+            class="pinned-list"
+            on:focusout={handleFocusOut}
+        >
             {#each pinnedItems as item (item.nodeId)}
                 <PinnedCardItem
                     nodeId={item.nodeId}
@@ -232,7 +309,16 @@
                     body={item.body}
                     fullBody={item.fullBody}
                     displayMode={$leftSidebarCardDisplay}
-                    selected={$activePinnedCard === item.nodeId}
+                    selected={focusedNodeId
+                        ? focusedNodeId === item.nodeId
+                        : $activePinnedCard === item.nodeId}
+                    tabIndex={focusedNodeId
+                        ? focusedNodeId === item.nodeId
+                            ? 0
+                            : -1
+                        : pinnedItems[0]?.nodeId === item.nodeId
+                          ? 0
+                          : -1}
                     hasColor={Boolean($sectionColors[item.section])}
                     itemStyle={resolveSidebarCardStyle(
                         item.section,
@@ -240,6 +326,8 @@
                         $colorIndicatorOpacity,
                     )}
                     onClick={() => handleClick(item)}
+                    onItemFocus={() => handleItemFocus(item.nodeId)}
+                    onItemConfirm={() => confirmItem(item)}
                 />
             {/each}
         </div>

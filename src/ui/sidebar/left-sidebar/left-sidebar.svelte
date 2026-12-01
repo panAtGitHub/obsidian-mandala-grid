@@ -1,13 +1,14 @@
 <script lang="ts">
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
-    import { onMount, onDestroy } from 'svelte';
+    import { onMount, onDestroy, tick } from 'svelte';
     import { writable } from 'svelte/store';
     import PinnedCards from 'src/ui/sidebar/left-sidebar/components/pinned-cards/pinned-cards-sidebar.svelte';
     import { limitPreviewHeightStore } from 'src/mandala-settings/state/derived/limit-preview-height-store';
     import { Platform } from 'obsidian';
     import SavedSearches from 'src/ui/sidebar/left-sidebar/components/saved-searches/saved-searches-sidebar.svelte';
     import type { SidebarMode } from './components/tab-header/tab-header.svelte';
+    import { LEFT_SIDEBAR_FOCUS_EVENT } from './helpers/left-sidebar-focus';
 
     const MIN_WIDTH = 250;
     // used to animate using CSS transition width, can go to 0
@@ -21,6 +22,8 @@
     const limitPreviewHeight = limitPreviewHeightStore(view);
     const showSidebarStore = ShowLeftSidebarStore(view);
     let sidebarElement: HTMLDivElement;
+    let focusRequestId = 0;
+    let focusSidebarList: (() => void) | null = null;
     const modeStore = writable<SidebarMode>(
         view.viewStore.getValue().ui.leftSidebarMode,
     );
@@ -38,11 +41,39 @@
                 view.plugin.settings.getValue().view.leftSidebarWidth;
             sidebarWidth = animatedSidebarWidth;
         } else {
+            focusRequestId += 1;
             animatedSidebarWidth = 0;
         }
     });
 
     onMount(() => {
+        focusSidebarList = () => {
+            if (Platform.isMobile) return;
+            const requestId = ++focusRequestId;
+            void tick().then(() => {
+                if (
+                    requestId !== focusRequestId ||
+                    !sidebarElement ||
+                    !view.plugin.settings.getValue().view.showLeftSidebar
+                ) {
+                    return;
+                }
+                const panelSelector =
+                    mode === 'cards'
+                        ? '.sidebar-cards-panel'
+                        : '.sidebar-search-panel';
+                sidebarElement
+                    .querySelector<HTMLElement>(
+                        `${panelSelector} .pinned-list-item`,
+                    )
+                    ?.focus();
+            });
+        };
+        view.contentEl.addEventListener(
+            LEFT_SIDEBAR_FOCUS_EVENT,
+            focusSidebarList,
+        );
+
         if (Platform.isMobile) {
             const isShown =
                 view.plugin.settings.getValue().view.showLeftSidebar;
@@ -55,8 +86,16 @@
     });
 
     onDestroy(() => {
+        focusRequestId += 1;
         unsub();
         unsubscribeMode();
+        if (focusSidebarList) {
+            view.contentEl.removeEventListener(
+                LEFT_SIDEBAR_FOCUS_EVENT,
+                focusSidebarList,
+            );
+            focusSidebarList = null;
+        }
     });
 
     // Handle resize logic

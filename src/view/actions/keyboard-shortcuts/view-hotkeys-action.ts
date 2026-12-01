@@ -5,7 +5,10 @@ import { handleEscapeKey } from 'src/view/actions/on-escape/helpers/handle-escap
 import { onPluginError } from 'src/shared/store/on-plugin-error';
 import { isEditing } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/is-editing';
 import { KeymapEventHandler } from 'obsidian';
-import { shouldHandleViewHotkey } from 'src/view/actions/keyboard-shortcuts/helpers/should-handle-view-hotkey';
+import {
+    shouldHandleViewHotkey,
+    shouldYieldToLeftSidebarHotkey,
+} from 'src/view/actions/keyboard-shortcuts/helpers/should-handle-view-hotkey';
 import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
 import { getUsedHotkeys } from 'src/obsidian/helpers/get-used-hotkeys';
 
@@ -69,6 +72,9 @@ export const viewHotkeysAction = (
     let scopeHandler: KeymapEventHandler | null = null;
     if (view.scope) {
         scopeHandler = view.scope.register(null, null, (event) => {
+            if (shouldYieldToLeftSidebarHotkey(event)) {
+                return;
+            }
             if (tryRunEditingHotkeyCommand(event)) {
                 return false;
             }
@@ -82,6 +88,10 @@ export const viewHotkeysAction = (
     }
 
     const keyboardEventHandler = (event: KeyboardEvent) => {
+        if (shouldYieldToLeftSidebarHotkey(event)) {
+            return;
+        }
+
         if (!scopeHandler && tryRunEditingHotkeyCommand(event)) {
             return;
         }

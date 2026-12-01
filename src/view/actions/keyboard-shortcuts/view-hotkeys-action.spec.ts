@@ -132,6 +132,44 @@ describe('viewHotkeysAction', () => {
         destroy.destroy();
     });
 
+    it('lets left sidebar navigation keys bypass scope hotkeys', () => {
+        const callback = vi.fn();
+        viewHotkeys.current.ARROWDOWN = {
+            name: 'go_down',
+            callback,
+            editorState: 'editor-off',
+            group: '导航',
+        };
+
+        let scopeHandler: ((event: KeyboardEvent) => false | void) | null =
+            null;
+        const target = document.createElement('div');
+        const sidebar = document.createElement('div');
+        sidebar.className = 'sidebar';
+        const item = document.createElement('div');
+        sidebar.appendChild(item);
+        target.appendChild(sidebar);
+
+        const view = createView();
+        view.scope.register = vi.fn((_mods, _key, handler) => {
+            scopeHandler = handler;
+            return handler;
+        });
+
+        const action = viewHotkeysAction(target, { view: view as never });
+        const event = new KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            bubbles: true,
+        });
+        Object.defineProperty(event, 'target', { value: item });
+
+        expect(scopeHandler).not.toBeNull();
+        expect(scopeHandler!(event)).toBeUndefined();
+        expect(callback).not.toHaveBeenCalled();
+
+        action.destroy();
+    });
+
     it('yields conflicting hotkeys to Obsidian only while editing', () => {
         const callback = vi.fn();
         viewHotkeys.current.ARROWUPMod = {

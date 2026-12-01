@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        focusSidebarItem,
+        moveSidebarFocus,
+    } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
+
     export let nodeId: string;
     export let section: string;
     export let title: string;
@@ -9,12 +14,42 @@
     export let hasColor = false;
     export let itemStyle = '';
     export let scrollTarget = true;
+    export let tabIndex = 0;
+    export let onItemFocus: () => void = () => undefined;
+    export let onItemConfirm: () => void = () => undefined;
     export let onClick: () => void;
 
     const handleKeydown = (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onClick();
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            event.stopPropagation();
+            const currentItem = event.currentTarget;
+            if (!(currentItem instanceof HTMLElement)) return;
+            const nextNodeId = moveSidebarFocus(
+                currentItem.parentElement ?? undefined,
+                currentItem.dataset.nodeId ?? null,
+                event.key === 'ArrowUp' ? -1 : 1,
+            );
+            if (nextNodeId) {
+                focusSidebarItem(
+                    currentItem.parentElement ?? undefined,
+                    nextNodeId,
+                );
+            }
+            return;
+        }
+
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            onItemConfirm();
+            return;
+        }
+
+        if (event.key === ' ') {
+            event.preventDefault();
+            event.stopPropagation();
+        }
     };
 </script>
 
@@ -25,10 +60,13 @@
     class:has-color={hasColor}
     style={itemStyle}
     id={scrollTarget ? nodeId : undefined}
+    data-node-id={nodeId}
+    aria-selected={selected}
     on:click={onClick}
+    on:focus={onItemFocus}
     on:keydown={handleKeydown}
     role="button"
-    tabindex="0"
+    tabindex={tabIndex}
 >
     <div class="pinned-header">
         <div class="section-path">{section}</div>

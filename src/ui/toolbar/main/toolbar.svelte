@@ -21,6 +21,7 @@
         isValidSavedSearchQuery,
         resolveSavedSearchMatch,
     } from 'src/mandala-settings/state/saved-searches';
+    import { requestLeftSidebarFocus } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
     // Mandala 搜索相关导入
     import MandalaSearchResults from 'src/shared/ui/mandala-search-results.svelte';
@@ -97,6 +98,7 @@
             type: 'view/left-sidebar/set-mode',
             payload: { mode: 'search' },
         });
+        requestLeftSidebarFocus(view);
         if (!view.plugin.settings.getValue().view.showLeftSidebar) {
             view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
         }
@@ -108,6 +110,7 @@
             type: 'view/left-sidebar/set-mode',
             payload: { mode },
         });
+        requestLeftSidebarFocus(view);
     };
 
     const isMobile = Platform.isMobile;

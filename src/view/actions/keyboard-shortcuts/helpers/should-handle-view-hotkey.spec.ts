@@ -2,10 +2,16 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { shouldHandleViewHotkey } from 'src/view/actions/keyboard-shortcuts/helpers/should-handle-view-hotkey';
+import {
+    shouldHandleViewHotkey,
+    shouldYieldToLeftSidebarHotkey,
+} from 'src/view/actions/keyboard-shortcuts/helpers/should-handle-view-hotkey';
 
 const createKeyboardEvent = (target: EventTarget) => {
-    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true });
+    const event = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+    });
     Object.defineProperty(event, 'target', { value: target });
     return event;
 };
@@ -21,7 +27,9 @@ describe('shouldHandleViewHotkey', () => {
         const editable = document.createElement('div');
         editable.setAttribute('contenteditable', 'true');
 
-        expect(shouldHandleViewHotkey(createKeyboardEvent(editable))).toBe(false);
+        expect(shouldHandleViewHotkey(createKeyboardEvent(editable))).toBe(
+            false,
+        );
     });
 
     it('returns false for search results descendants', () => {
@@ -87,5 +95,33 @@ describe('shouldHandleViewHotkey', () => {
 
         editor.remove();
         list.remove();
+    });
+
+    it('yields navigation keys from a left sidebar card to the sidebar', () => {
+        const sidebar = document.createElement('div');
+        sidebar.className = 'sidebar';
+        const item = document.createElement('div');
+        sidebar.appendChild(item);
+
+        const event = createKeyboardEvent(item);
+
+        expect(shouldYieldToLeftSidebarHotkey(event)).toBe(true);
+        expect(shouldHandleViewHotkey(event)).toBe(false);
+    });
+
+    it('does not yield modified sidebar keys to the sidebar', () => {
+        const sidebar = document.createElement('div');
+        sidebar.className = 'sidebar';
+        const item = document.createElement('div');
+        sidebar.appendChild(item);
+
+        const event = new KeyboardEvent('keydown', {
+            key: 'ArrowDown',
+            bubbles: true,
+            ctrlKey: true,
+        });
+        Object.defineProperty(event, 'target', { value: item });
+
+        expect(shouldYieldToLeftSidebarHotkey(event)).toBe(false);
     });
 });

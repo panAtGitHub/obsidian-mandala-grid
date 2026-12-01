@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Menu, Platform } from 'obsidian';
+    import { tick } from 'svelte';
     import { derived } from 'svelte/store';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import type { SavedSearch } from 'src/mandala-settings/state/settings-type';
@@ -10,6 +11,8 @@
     import { tx } from 'src/lang/translate';
     import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
+    import { focusContainer } from 'src/stores/view/subscriptions/effects/focus-container';
+    import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
     import { SectionColorBySectionStore } from 'src/mandala-display/stores/section-colors-store';
     import { MandalaColorIndicatorOpacityStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import { resolveSidebarCardStyle } from 'src/ui/sidebar/left-sidebar/helpers/resolve-sidebar-card-style';
@@ -19,6 +22,11 @@
     } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
     import type { NodeSearchResult } from 'src/stores/view/subscriptions/effects/document-search/document-search';
     import PinnedCardItem from '../pinned-cards/pinned-card-item.svelte';
+    import {
+        focusSidebarItem,
+        reconcileSidebarFocus,
+        requestLeftSidebarFocus,
+    } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
     const view = getView();
     const activePinnedCard = ActivePinnedCardStore(view);
@@ -97,6 +105,7 @@
             type: 'view/left-sidebar/set-search-key',
             payload: { key: getSavedSearchKey(search.query) },
         });
+        requestLeftSidebarFocus(view);
     };
 
     const removeSearch = () => {
@@ -136,16 +145,72 @@
         view.viewStore.dispatch({ type: 'view/search/toggle-input' });
     };
 
-    const handleClick = (result: SidebarSearchResult) => {
-        setActiveSidebarNode(view, result.nodeId);
-        const navigated = navigateToSearchResult(result.section, view);
+    let listElement: HTMLDivElement;
+    let focusedNodeId: string | null = null;
+    let previousNodeIds: string[] = [];
+
+    $: {
+        const nextNodeIds = sidebarResults.map((result) => result.nodeId);
+        const nextFocusedNodeId = reconcileSidebarFocus(
+            focusedNodeId,
+            previousNodeIds,
+            nextNodeIds,
+        );
+        if (nextFocusedNodeId !== focusedNodeId) {
+            focusedNodeId = nextFocusedNodeId;
+            if (nextFocusedNodeId) {
+                void tick().then(() => {
+                    focusSidebarItem(listElement, nextFocusedNodeId);
+                });
+            }
+        }
+        previousNodeIds = nextNodeIds;
+    }
+
+    const handleItemFocus = (nodeId: string) => {
+        focusedNodeId = nodeId;
+    };
+
+    const handleFocusOut = (event: FocusEvent) => {
+        const nextTarget = event.relatedTarget;
         if (
-            navigated &&
+            !(nextTarget instanceof Node) ||
+            !listElement?.contains(nextTarget)
+        ) {
+            focusedNodeId = null;
+        }
+    };
+
+    const confirmItem = (result: SidebarSearchResult) => {
+        if (!Platform.isMobile) {
+            const editing = view.viewStore.getValue().document.editing;
+            if (
+                editing.activeNodeId &&
+                editing.activeNodeId !== result.nodeId
+            ) {
+                closeNodeEditor(view);
+            }
+        }
+
+        if (!navigateToSearchResult(result.section, view)) return;
+
+        const nodeId =
+            view.documentStore.getValue().sections.section_id[result.section] ??
+            result.nodeId;
+        setActiveSidebarNode(view, nodeId);
+        if (!Platform.isMobile) focusContainer(view);
+
+        if (
             Platform.isMobile &&
             view.plugin.settings.getValue().view.showLeftSidebar
         ) {
             view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
         }
+    };
+
+    const handleClick = (result: SidebarSearchResult) => {
+        focusedNodeId = result.nodeId;
+        if (Platform.isMobile) confirmItem(result);
     };
 </script>
 
@@ -173,7 +238,12 @@
             >
         </div>
         {#if results.length > 0}
-            <div class="saved-search-list" role="listbox">
+            <div
+                bind:this={listElement}
+                class="saved-search-list"
+                on:focusout={handleFocusOut}
+                role="listbox"
+            >
                 {#each sidebarResults as result (result.section)}
                     <PinnedCardItem
                         nodeId={result.nodeId}
@@ -182,7 +252,16 @@
                         body={result.body}
                         fullBody={result.fullBody}
                         displayMode={$leftSidebarCardDisplay}
-                        selected={$activePinnedCard === result.nodeId}
+                        selected={focusedNodeId
+                            ? focusedNodeId === result.nodeId
+                            : $activePinnedCard === result.nodeId}
+                        tabIndex={focusedNodeId
+                            ? focusedNodeId === result.nodeId
+                                ? 0
+                                : -1
+                            : sidebarResults[0]?.nodeId === result.nodeId
+                              ? 0
+                              : -1}
                         hasColor={Boolean($sectionColors[result.section])}
                         itemStyle={resolveSidebarCardStyle(
                             result.section,
@@ -191,6 +270,8 @@
                         )}
                         scrollTarget={false}
                         onClick={() => handleClick(result)}
+                        onItemFocus={() => handleItemFocus(result.nodeId)}
+                        onItemConfirm={() => confirmItem(result)}
                     />
                 {/each}
             </div>
