@@ -11,12 +11,15 @@
         type MandalaSearchResult,
     } from 'src/mandala-interaction/helpers/search-utils';
     import { tx } from 'src/lang/translate';
+    import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
+    import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
     import {
         parseSidebarItemContent,
         type SidebarItemContent,
     } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
 
     const view = getView();
+    const activePinnedCard = ActivePinnedCardStore(view);
     const sidebarSearchKey = derived(
         view.viewStore,
         (state) => state.ui.leftSidebarSearchKey,
@@ -115,6 +118,7 @@
     };
 
     const handleClick = (result: MandalaSearchResult) => {
+        setActiveSidebarNode(view, result.nodeId);
         const navigated = navigateToSearchResult(result.section, view);
         if (
             navigated &&
@@ -163,6 +167,7 @@
                 {#each sidebarResults as result (result.section)}
                     <div
                         class="pinned-list-item"
+                        class:selected={$activePinnedCard === result.nodeId}
                         on:click={() => handleClick(result)}
                         on:keydown={(event) => handleKeydown(event, result)}
                         role="button"
