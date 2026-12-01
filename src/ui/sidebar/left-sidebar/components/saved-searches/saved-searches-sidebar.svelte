@@ -162,24 +162,18 @@
             <div class="saved-search-list" role="listbox">
                 {#each sidebarResults as result (result.section)}
                     <div
-                        class="sidebar-list-item saved-search-item"
+                        class="pinned-list-item"
                         on:click={() => handleClick(result)}
                         on:keydown={(event) => handleKeydown(event, result)}
                         role="button"
                         tabindex="0"
                     >
-                        <div class="sidebar-list-item-header">
-                            <div class="sidebar-list-item-section">
-                                {result.section}
-                            </div>
-                            <div class="sidebar-list-item-title">
-                                {result.title}
-                            </div>
+                        <div class="pinned-header">
+                            <div class="section-path">{result.section}</div>
+                            <div class="pinned-title">{result.title}</div>
                         </div>
                         {#if result.body}
-                            <div class="sidebar-list-item-preview">
-                                {result.body}
-                            </div>
+                            <div class="content-preview">{result.body}</div>
                         {/if}
                     </div>
                 {/each}

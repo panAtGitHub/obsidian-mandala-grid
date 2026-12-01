@@ -1,5 +1,4 @@
-.pinned-list-item,
-.sidebar-list-item {
+.pinned-list-item {
     padding: 8px 10px;
     cursor: pointer;
     border: 1px solid var(--background-modifier-border);
@@ -11,26 +10,22 @@
         border-color 0.1s ease;
 }
 
-.pinned-list-item:hover,
-.sidebar-list-item:hover {
+.pinned-list-item:hover {
     background: var(--pinned-item-bg, var(--background-modifier-hover));
 }
 
-.pinned-list-item:active,
-.sidebar-list-item:active {
+.pinned-list-item:active {
     background: var(--pinned-item-bg, var(--background-modifier-active-hover));
 }
 
 .pinned-list-item.selected,
-.sidebar-list-item.selected,
-.sidebar-list-item:focus-visible {
+.pinned-list-item:focus-visible {
     background: var(--pinned-item-bg, var(--background-primary-alt));
     outline: 2px solid var(--interactive-accent);
     outline-offset: -2px;
 }
 
-.pinned-header,
-.sidebar-list-item-header {
+.pinned-list-item .pinned-header {
     display: flex;
     align-items: baseline;
     gap: 8px;
@@ -38,16 +33,14 @@
     margin-bottom: 4px;
 }
 
-.section-path,
-.sidebar-list-item-section {
+.pinned-list-item .section-path {
     font-size: 12px;
     font-weight: 600;
     color: inherit;
     font-family: var(--font-monospace);
 }
 
-.pinned-title,
-.sidebar-list-item-title {
+.pinned-list-item .pinned-title {
     font-size: 13px;
     font-weight: 600;
     color: inherit;
@@ -59,8 +52,7 @@
     max-width: 70%;
 }
 
-.content-preview,
-.sidebar-list-item-preview {
+.pinned-list-item .content-preview {
     font-size: 12px;
     color: inherit;
     overflow: hidden;
