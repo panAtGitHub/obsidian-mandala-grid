@@ -214,7 +214,11 @@
 
     const handleClick = (result: SidebarSearchResult) => {
         focusedNodeId = result.nodeId;
-        if (Platform.isMobile) confirmItem(result);
+        if (Platform.isMobile) {
+            confirmItem(result);
+        } else {
+            previewItem(result.section);
+        }
     };
 
     const previewItem = (section: string) => {

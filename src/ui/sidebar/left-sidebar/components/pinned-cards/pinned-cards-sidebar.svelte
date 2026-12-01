@@ -264,7 +264,11 @@
 
     const handleClick = (item: PinnedItem) => {
         focusedNodeId = item.nodeId;
-        if (Platform.isMobile) confirmItem(item);
+        if (Platform.isMobile) {
+            confirmItem(item);
+        } else {
+            previewItem(item.section);
+        }
     };
 
     const previewItem = (section: string) => {
