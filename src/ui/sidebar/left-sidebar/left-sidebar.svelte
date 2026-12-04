@@ -10,6 +10,7 @@
     import type { SidebarMode } from './components/tab-header/tab-header.svelte';
     import {
         LEFT_SIDEBAR_FOCUS_EVENT,
+        focusSidebarItem,
         type LeftSidebarFocusIntent,
     } from './helpers/left-sidebar-focus';
 
@@ -107,6 +108,20 @@
                         ownerDocument.activeElement !== view.contentEl)
                 ) {
                     return;
+                }
+                if (intent === 'return' && mode === 'search') {
+                    const searchList =
+                        sidebarElement.querySelector<HTMLElement>(
+                            '.sidebar-search-panel .saved-search-list',
+                        );
+                    const returnNodeId = searchList?.dataset.returnNodeId;
+                    if (
+                        searchList &&
+                        returnNodeId &&
+                        focusSidebarItem(searchList, returnNodeId)
+                    ) {
+                        return;
+                    }
                 }
                 resolveFocusTarget(intent)?.focus();
             });

@@ -6,6 +6,7 @@ import {
     moveSidebarFocus,
     requestLeftSidebarFocus,
     reconcileSidebarFocus,
+    resolveSavedSearchReturnSection,
 } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
 const createList = () => {
@@ -78,5 +79,80 @@ describe('left sidebar focus helpers', () => {
             ),
         ).toBe('three');
         expect(reconcileSidebarFocus('two', ['one', 'two'], [])).toBeNull();
+    });
+
+    it('returns the most recently browsed saved-search section when it survives', () => {
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: '75' },
+                ['75', '76', '77'],
+                ['75', '76', '77'],
+            ),
+        ).toBe('76');
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: '77' },
+                ['75', '76', '77'],
+                ['75', '77'],
+            ),
+        ).toBe('77');
+    });
+
+    it('uses the nearest surviving row in the old display order', () => {
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: 'missing' },
+                ['61', '75', '76', '77', '78'],
+                ['61', '75', '77', '78'],
+            ),
+        ).toBe('75');
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: 'missing' },
+                ['78', '77', '76', '75', '61'],
+                ['78', '77', '75', '61'],
+            ),
+        ).toBe('77');
+    });
+
+    it('keeps a previous return target across repeated result refreshes', () => {
+        const history = { latest: '76', previous: 'missing' };
+        const sections = ['75', '76', '77'];
+        const nextSections = ['75', '77'];
+        const target = resolveSavedSearchReturnSection(
+            history,
+            sections,
+            nextSections,
+        );
+
+        expect(
+            resolveSavedSearchReturnSection(
+                history,
+                nextSections,
+                nextSections,
+                target,
+            ),
+        ).toBe('75');
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: 'missing' },
+                ['75', '77'],
+                ['75', '77'],
+                '77',
+            ),
+        ).toBe('77');
+    });
+
+    it('returns no target for an empty list or missing history', () => {
+        expect(
+            resolveSavedSearchReturnSection(
+                { latest: '76', previous: '75' },
+                ['75', '76'],
+                [],
+            ),
+        ).toBeNull();
+        expect(
+            resolveSavedSearchReturnSection(null, [], ['75', '76']),
+        ).toBeNull();
     });
 });

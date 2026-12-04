@@ -75,3 +75,54 @@ export const reconcileSidebarFocus = (
         Math.min(Math.max(previousIndex, 0), nextNodeIds.length - 1)
     ];
 };
+
+export type SavedSearchBrowseHistory = {
+    latest: string;
+    previous: string | null;
+};
+
+export const resolveSavedSearchReturnSection = (
+    history: SavedSearchBrowseHistory | null,
+    previousSections: readonly string[],
+    nextSections: readonly string[],
+    lastTargetSection: string | null = null,
+) => {
+    if (!history || nextSections.length === 0) return null;
+    if (nextSections.includes(history.latest)) return history.latest;
+    if (history.previous !== null && nextSections.includes(history.previous)) {
+        return history.previous;
+    }
+
+    const nextSectionSet = new Set(nextSections);
+    const latestWasInPrevious = previousSections.includes(history.latest);
+    if (
+        !latestWasInPrevious &&
+        lastTargetSection &&
+        nextSectionSet.has(lastTargetSection)
+    ) {
+        return lastTargetSection;
+    }
+
+    const anchorSection = latestWasInPrevious
+        ? history.latest
+        : lastTargetSection;
+    const anchorIndex = anchorSection
+        ? previousSections.indexOf(anchorSection)
+        : -1;
+    if (anchorIndex >= 0) {
+        for (let index = anchorIndex - 1; index >= 0; index -= 1) {
+            const section = previousSections[index];
+            if (section && nextSectionSet.has(section)) return section;
+        }
+        for (
+            let index = anchorIndex + 1;
+            index < previousSections.length;
+            index += 1
+        ) {
+            const section = previousSections[index];
+            if (section && nextSectionSet.has(section)) return section;
+        }
+    }
+
+    return nextSections[0] ?? null;
+};

@@ -30,6 +30,8 @@
         focusSidebarItem,
         reconcileSidebarFocus,
         requestLeftSidebarFocus,
+        resolveSavedSearchReturnSection,
+        type SavedSearchBrowseHistory,
     } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
     const view = getView();
@@ -57,6 +59,7 @@
         ([settings, documentState]) => ({
             searches: getCurrentFileSavedSearches(view),
             contentRevision: documentState.meta.mandalaV2.contentRevision,
+            filePath: view.getCurrentFilePath(),
             settings,
         }),
     );
@@ -152,6 +155,20 @@
     let listElement: HTMLDivElement;
     let focusedNodeId: string | null = null;
     let previousNodeIds: string[] = [];
+    let returnNodeId: string | null = null;
+    const browseState: {
+        filePath: string | null;
+        searchKey: string;
+        history: Map<string, SavedSearchBrowseHistory>;
+        previousSections: string[];
+        lastTargetSection: string | null;
+    } = {
+        filePath: null,
+        searchKey: '',
+        history: new Map(),
+        previousSections: [],
+        lastTargetSection: null,
+    };
 
     $: {
         const nextNodeIds = sidebarResults.map((result) => result.nodeId);
@@ -171,6 +188,59 @@
         previousNodeIds = nextNodeIds;
     }
 
+    $: {
+        const filePath = $savedSearchState.filePath;
+        const searchKey =
+            $sidebarMode === 'search' && selectedSearch
+                ? getSavedSearchKey(selectedSearch.query)
+                : '';
+        const nextSections = sidebarResults.map((result) => result.section);
+
+        if (browseState.filePath !== filePath) {
+            browseState.filePath = filePath;
+            browseState.history.clear();
+            browseState.searchKey = '';
+            browseState.previousSections = [];
+            browseState.lastTargetSection = null;
+            returnNodeId = null;
+        }
+
+        for (const key of browseState.history.keys()) {
+            if (
+                !searches.some(
+                    (search) => getSavedSearchKey(search.query) === key,
+                )
+            ) {
+                browseState.history.delete(key);
+            }
+        }
+
+        if (browseState.searchKey !== searchKey) {
+            browseState.searchKey = searchKey;
+            browseState.previousSections = nextSections;
+            browseState.lastTargetSection = null;
+            returnNodeId = null;
+        } else if (searchKey) {
+            const targetSection = resolveSavedSearchReturnSection(
+                browseState.history.get(searchKey) ?? null,
+                browseState.previousSections,
+                nextSections,
+                browseState.lastTargetSection,
+            );
+            browseState.lastTargetSection = targetSection;
+            returnNodeId =
+                sidebarResults.find(
+                    (result) => result.section === targetSection,
+                )?.nodeId ?? null;
+        } else {
+            browseState.previousSections = [];
+            browseState.lastTargetSection = null;
+            returnNodeId = null;
+        }
+
+        browseState.previousSections = nextSections;
+    }
+
     const handleItemFocus = (nodeId: string) => {
         focusedNodeId = nodeId;
     };
@@ -185,6 +255,36 @@
         }
     };
 
+    const recordBrowse = (section: string) => {
+        if (
+            Platform.isMobile ||
+            $sidebarMode !== 'search' ||
+            !selectedSearch ||
+            !$savedSearchState.filePath ||
+            !sidebarResults.some((result) => result.section === section)
+        ) {
+            return;
+        }
+
+        const searchKey = getSavedSearchKey(selectedSearch.query);
+        const current = browseState.history.get(searchKey);
+        if (!current) {
+            browseState.history.set(searchKey, {
+                latest: section,
+                previous: null,
+            });
+        } else if (current.latest !== section) {
+            browseState.history.set(searchKey, {
+                latest: section,
+                previous: current.latest,
+            });
+        }
+        browseState.lastTargetSection = section;
+        returnNodeId =
+            sidebarResults.find((result) => result.section === section)
+                ?.nodeId ?? null;
+    };
+
     const confirmItem = (result: SidebarSearchResult) => {
         if (!Platform.isMobile) {
             const editing = view.viewStore.getValue().document.editing;
@@ -197,6 +297,8 @@
         }
 
         if (!navigateToSearchResult(result.section, view)) return;
+
+        recordBrowse(result.section);
 
         const nodeId =
             view.documentStore.getValue().sections.section_id[result.section] ??
@@ -225,6 +327,7 @@
         if (Platform.isMobile || !view.isActive || isMandalaEditing(view)) {
             return;
         }
+        recordBrowse(section);
         previewSearchResult(section, view);
     };
 </script>
@@ -256,6 +359,7 @@
             <div
                 bind:this={listElement}
                 class="saved-search-list"
+                data-return-node-id={returnNodeId ?? undefined}
                 on:focusout={handleFocusOut}
                 role="listbox"
             >
@@ -315,6 +419,7 @@
     }
 
     .saved-search-tabs {
+        --no-tooltip: true;
         display: flex;
         flex: 0 0 auto;
         gap: 6px;
