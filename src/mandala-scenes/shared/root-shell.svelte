@@ -168,6 +168,7 @@
     class:mandala-root--nx9={committedSceneKey.viewKind === 'nx9'}
     class:mandala-root--week={committedSceneKey.variant === 'week-7x9'}
     class:is-editing-mobile={isMobilePopupEditing}
+    class:is-mobile-layout={Platform.isMobile}
     class:is-square-layout={Platform.isMobile && showDetailSidebar}
     class:is-desktop-square-layout={!Platform.isMobile && squareLayout}
     class:has-detail-sidebar={!Platform.isMobile && showDetailSidebar}
@@ -205,9 +206,7 @@
             </div>
         </div>
         <div class="mandala-body">
-            {#if !Platform.isMobile}
-                <LeftSidebar />
-            {/if}
+            <LeftSidebar />
             <div class="mandala-content-wrapper" bind:this={contentWrapperRef}>
                 <div
                     class="mandala-scroll"
@@ -313,6 +312,31 @@
         min-height: 0;
         min-width: 0;
         overflow: hidden;
+    }
+
+    .mandala-root.is-mobile-layout.is-portrait .mandala-body {
+        overflow: auto;
+    }
+
+    .mandala-root.is-mobile-layout .mandala-body {
+        flex-direction: column;
+    }
+
+    .mandala-root.is-mobile-layout.is-portrait .mandala-content-wrapper {
+        flex: 0 0 auto;
+        overflow: visible;
+    }
+
+    .mandala-root.is-mobile-layout .mandala-topbar__center {
+        justify-self: stretch;
+        justify-content: flex-start;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+
+    .mandala-root.is-mobile-layout .mandala-topbar__center::-webkit-scrollbar {
+        display: none;
     }
 
     .mandala-content-wrapper {

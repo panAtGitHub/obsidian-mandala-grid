@@ -130,16 +130,6 @@
             LEFT_SIDEBAR_FOCUS_EVENT,
             focusSidebarList,
         );
-
-        if (Platform.isMobile) {
-            const isShown =
-                view.plugin.settings.getValue().view.showLeftSidebar;
-            if (isShown) {
-                view.plugin.settings.dispatch({
-                    type: 'view/left-sidebar/toggle',
-                });
-            }
-        }
     });
 
     onDestroy(() => {
@@ -196,7 +186,9 @@
         (isResizing ? '' : ' width-transition') +
         ($limitPreviewHeight ? ' limit-card-height' : '')}
     class:is-desktop={!Platform.isMobile}
+    class:is-mobile={Platform.isMobile}
     class:is-open={animatedSidebarWidth > 0}
+    class:is-mobile-open={Platform.isMobile && $showSidebarStore}
     bind:this={sidebarElement}
     data-mode={mode}
     style="--animated-sidebar-width: {animatedSidebarWidth}px; --sidebar-width: {sidebarWidth}px;"
@@ -284,14 +276,25 @@
         display: none;
     }
 
-    :global(.is-mobile) .sidebar {
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        height: 100%;
-        z-index: 2000;
-        box-shadow: var(--shadow-l);
-        border-right: 1px solid var(--background-modifier-border);
+    .sidebar.is-mobile {
+        display: none;
+        width: 100%;
+        height: auto;
+        max-height: min(210px, 32dvh);
+        min-height: 0;
+        padding: 8px 0;
+        gap: 8px;
+        background: var(--background-primary);
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--background-modifier-border);
+        box-shadow: none;
+    }
+
+    .sidebar.is-mobile.is-mobile-open {
+        display: flex;
+    }
+
+    .sidebar.is-mobile .resizer {
+        display: none;
     }
 </style>

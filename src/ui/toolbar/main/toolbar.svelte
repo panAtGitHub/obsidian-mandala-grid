@@ -114,6 +114,7 @@
     };
 
     const isMobile = Platform.isMobile;
+    const closeMobileControls = () => showControls.set(false);
 </script>
 
 <div class="toolbar-left" data-search-open={$search.showInput}>
@@ -130,13 +131,20 @@
             </Button>
         </div>
 
+        {#if isMobile && $showLeftSidebar}
+            <div class="mobile-sidebar-controls">
+                <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
+                <LeftSidebarCardDisplayToggle />
+            </div>
+        {/if}
+
         <div
             class="buttons-group-wrapper"
             class:topbar-mobile-popover={isMobile}
             data-visible={$showControls}
         >
-            <LeftSidebarToggle />
-            {#if $showLeftSidebar}
+            <LeftSidebarToggle afterToggle={closeMobileControls} />
+            {#if !isMobile && $showLeftSidebar}
                 <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
                 <LeftSidebarCardDisplayToggle />
             {/if}
@@ -208,9 +216,22 @@
         display: none;
     }
 
+    .mobile-sidebar-controls {
+        display: none;
+        align-items: center;
+        gap: var(--size-4-2);
+        flex: 0 0 auto;
+    }
+
     :global(.is-mobile) {
         & .mobile-toggle {
             display: block;
+        }
+        & .mobile-sidebar-controls {
+            display: flex;
+        }
+        & .toolbar-group {
+            gap: 6px;
         }
         & .buttons-group-wrapper[data-visible='true'] {
             top: 45px;

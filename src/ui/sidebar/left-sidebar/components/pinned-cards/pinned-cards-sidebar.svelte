@@ -253,13 +253,6 @@
             item.nodeId;
         setActiveSidebarNode(view, nodeId);
         if (!Platform.isMobile) focusContainer(view);
-
-        if (
-            Platform.isMobile &&
-            view.plugin.settings.getValue().view.showLeftSidebar
-        ) {
-            view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
-        }
     };
 
     const handleClick = (item: PinnedItem) => {
@@ -402,6 +395,15 @@
     }
 
     :global(.is-mobile) .pinned-cards-container {
-        padding-bottom: 24px;
+        height: auto;
+        min-height: 0;
+        padding-bottom: 8px;
+        overflow: hidden;
+    }
+
+    :global(.is-mobile) .pinned-list {
+        min-height: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
     }
 </style>

@@ -7,10 +7,12 @@
 
     const view = getView();
 
+    export let afterToggle: () => void = () => undefined;
 
     const show = ShowLeftSidebarStore(view);
     const toggleLeftSidebar = () => {
         view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
+        afterToggle();
     };
 </script>
 
@@ -21,12 +23,10 @@
             active={$show}
             classes="topbar-button"
             label={lang.toolbar_toggle_left_sidebar}
-
             tooltipPosition="bottom"
         >
             <PanelLeftDashed class="svg-icon" size="32" />
         </Button>
-
     </div>
 </div>
 

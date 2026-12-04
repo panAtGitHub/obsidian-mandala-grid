@@ -13,7 +13,6 @@
     import { MandalaView } from 'src/view/view';
     import { localFontStore } from 'src/stores/local-font-store';
     import {
-        LeftSidebarWidthStore,
         MandalaFontSize3x3DesktopStore,
         MandalaFontSize3x3MobileStore,
         MandalaFontSize7x9DesktopStore,
@@ -22,10 +21,8 @@
         MandalaFontSize9x9MobileStore,
         MandalaFontSizeSidebarDesktopStore,
         MandalaFontSizeSidebarMobileStore,
-        ShowLeftSidebarStore,
         WhiteThemeModeStore,
     } from 'src/mandala-settings/state/derived/view-settings-store';
-    import LeftSidebar from 'src/ui/sidebar/left-sidebar/left-sidebar.svelte';
     import { Platform } from 'obsidian';
 
     export let plugin: MandalaGrid;
@@ -37,8 +34,6 @@
 
     const controls = uiControlsStore(view);
     const whiteThemeMode = WhiteThemeModeStore(view);
-    const showLeftSidebar = ShowLeftSidebarStore(view);
-    const leftSidebarWidth = LeftSidebarWidthStore(view);
     const mandalaFont3x3Desktop = MandalaFontSize3x3DesktopStore(view);
     const mandalaFont3x3Mobile = MandalaFontSize3x3MobileStore(view);
     const mandalaFont9x9Desktop = MandalaFontSize9x9DesktopStore(view);
@@ -71,20 +66,6 @@
     tabindex="0"
 >
     <div class="mandala-main" use:mouseWheelZoom={view}>
-        {#if Platform.isMobile}
-            <LeftSidebar />
-        {/if}
-        {#if Platform.isMobile && $showLeftSidebar}
-            <div
-                class="left-sidebar-overlay"
-                style={`left: ${$leftSidebarWidth}px;`}
-                on:click={() => {
-                    view.plugin.settings.dispatch({
-                        type: 'view/left-sidebar/toggle',
-                    });
-                }}
-            ></div>
-        {/if}
         <MandalaViewComponent />
         <CellPreviewDialog />
         {#if $controls.showHelpSidebar}
@@ -103,15 +84,6 @@
         flex: 1 1 auto;
         width: 0; /* allows flexible shrink within the split layout */
         position: relative;
-    }
-
-    .left-sidebar-overlay {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        right: 0;
-        background: transparent;
-        z-index: 1500;
     }
 
     .mandala-view {

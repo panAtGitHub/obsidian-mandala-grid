@@ -305,13 +305,6 @@
             result.nodeId;
         setActiveSidebarNode(view, nodeId);
         if (!Platform.isMobile) focusContainer(view);
-
-        if (
-            Platform.isMobile &&
-            view.plugin.settings.getValue().view.showLeftSidebar
-        ) {
-            view.plugin.settings.dispatch({ type: 'view/left-sidebar/toggle' });
-        }
     };
 
     const handleClick = (result: SidebarSearchResult) => {
@@ -478,6 +471,7 @@
 
     .saved-search-list {
         display: flex;
+        flex: 1 1 auto;
         flex-direction: column;
         gap: 8px;
         min-height: 0;

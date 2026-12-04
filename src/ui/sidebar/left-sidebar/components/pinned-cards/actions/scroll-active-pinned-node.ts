@@ -2,8 +2,13 @@ import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sideba
 import { scrollCardIntoView } from '../../recent-cards/helpers/scroll-card-into-view';
 import { PinnedNodesStore } from 'src/mandala-display/stores/document-derived-stores';
 import { getView } from 'src/mandala-scenes/shared/shell/context';
+import { Platform } from 'obsidian';
 
 export const scrollActivePinnedNode = (containerRef: HTMLElement) => {
+    if (Platform.isMobile) {
+        return { destroy: () => undefined };
+    }
+
     const view = getView();
     let timeout: number | null = null;
 
