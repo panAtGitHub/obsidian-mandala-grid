@@ -217,9 +217,10 @@ const setCursorInEditor = (
     markdownView: MarkdownView,
     target: EditorPosition,
 ) => {
-    markdownView.editor.setCursor(target);
-    markdownView.editor.scrollIntoView({ from: target, to: target }, true);
     markdownView.editor.focus();
+    markdownView.editor.setCursor(target);
+    markdownView.editor.setSelection(target, target);
+    markdownView.editor.scrollIntoView({ from: target, to: target }, true);
 };
 
 const switchBackToMandala = async (
