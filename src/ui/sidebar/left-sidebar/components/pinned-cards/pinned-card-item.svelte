@@ -107,8 +107,10 @@
             border-color 0.1s ease;
     }
 
-    .pinned-list-item:hover {
-        background: var(--pinned-item-bg, var(--background-modifier-hover));
+    @media (hover: hover) and (pointer: fine) {
+        .pinned-list-item:hover {
+            background: var(--pinned-item-bg, var(--background-modifier-hover));
+        }
     }
 
     .pinned-list-item:active {
