@@ -18,7 +18,7 @@ import { watchViewSize } from 'src/stores/view/subscriptions/effects/view-size/w
 import { applyInactiveNodeOpacity } from 'src/stores/view/subscriptions/effects/css-variables/apply-inactive-node-opacity';
 import { applyHeadingsFontSize } from 'src/stores/view/subscriptions/effects/css-variables/apply-headings-font-size';
 
-const applySettingsToView = (view: MandalaView) => {
+export const applySettingsSnapshotToView = (view: MandalaView) => {
     const state = view.plugin.settings.getValue();
     applyFontSize(view, state.view.fontSize);
     applyHeadingsFontSize(view, state.view.h1FontSize_em);
@@ -30,6 +30,12 @@ const applySettingsToView = (view: MandalaView) => {
     applyCardsGap(view, state.view.cardsGap);
     if (!view.container) return;
     applyZoomLevel(view, state.view.zoomLevel);
+    view.zoomFactor = state.view.zoomLevel;
+};
+
+const applySettingsToView = (view: MandalaView) => {
+    applySettingsSnapshotToView(view);
+    if (!view.container) return;
     attachCheckboxListener(view);
 };
 

@@ -6,7 +6,7 @@ import { ViewHotkeysStore } from 'src/mandala-settings/state/derived/view-hotkey
 export const settingsSubscriptions = (plugin: MandalaGrid) => {
     return plugin.settings.subscribe((state, action, initialRun) => {
         plugin.viewType = state.documents;
-        if (initialRun) {
+        if (initialRun || !action) {
             updateViewHotkeysDictionary(get(ViewHotkeysStore(plugin)));
         } else if (action) {
             if (

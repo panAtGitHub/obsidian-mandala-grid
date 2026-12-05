@@ -61,7 +61,7 @@ const normalizeSectionColorAssignments = (
     return result;
 };
 
-const createDefaultDocumentPreferences = (): DocumentPreferences => ({
+export const createDefaultDocumentPreferences = (): DocumentPreferences => ({
     viewType: 'mandala-grid',
     activeSection: null,
     outline: null,

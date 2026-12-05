@@ -54,6 +54,7 @@
         DEFAULT_MANDALA_CELL_PREVIEW_FONT_SIZE_MOBILE,
         DEFAULT_MANDALA_GRID_HIGHLIGHT_COLOR,
         DEFAULT_MANDALA_GRID_HIGHLIGHT_WIDTH,
+        DEFAULT_SETTINGS,
     } from 'src/mandala-settings/state/default-settings';
     import ViewOptionsFontPanel from './components/view-options-font-panel.svelte';
     import ViewOptionsDisplayPanel from './components/view-options-display-panel.svelte';
@@ -548,19 +549,39 @@
     };
 
     const resetFontSize3x3 = () => {
-        updateFontSize3x3Value(16);
+        const defaults = DEFAULT_SETTINGS().view;
+        updateFontSize3x3Value(
+            isMobile
+                ? defaults.mandalaFontSize3x3Mobile
+                : defaults.mandalaFontSize3x3Desktop,
+        );
     };
 
     const resetFontSize9x9 = () => {
-        updateFontSize9x9Value(11);
+        const defaults = DEFAULT_SETTINGS().view;
+        updateFontSize9x9Value(
+            isMobile
+                ? defaults.mandalaFontSize9x9Mobile
+                : defaults.mandalaFontSize9x9Desktop,
+        );
     };
 
     const resetFontSize7x9 = () => {
-        updateFontSize7x9Value(isMobile ? 10 : 11);
+        const defaults = DEFAULT_SETTINGS().view;
+        updateFontSize7x9Value(
+            isMobile
+                ? defaults.mandalaFontSize7x9Mobile
+                : defaults.mandalaFontSize7x9Desktop,
+        );
     };
 
     const resetFontSizeSidebar = () => {
-        updateFontSizeSidebarValue(16);
+        const defaults = DEFAULT_SETTINGS().view;
+        updateFontSizeSidebarValue(
+            isMobile
+                ? defaults.mandalaFontSizeSidebarMobile
+                : defaults.mandalaFontSizeSidebarDesktop,
+        );
     };
 
     const resetFontSizeCellPreview = () => {

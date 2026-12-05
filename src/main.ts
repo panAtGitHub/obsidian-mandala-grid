@@ -1,17 +1,14 @@
-import { Plugin, WorkspaceLeaf } from 'obsidian';
+import { normalizePath, Plugin, WorkspaceLeaf } from 'obsidian';
 import { type Extension } from '@codemirror/state';
 import { MANDALA_VIEW_TYPE, MandalaView } from './view/view';
 import { createSetViewState } from 'src/obsidian/patches/create-set-view-state';
 import { around } from 'monkey-around';
 import { settingsReducer } from 'src/mandala-settings/state/settings-reducer';
-import { deepMerge } from 'src/shared/helpers/deep-merge';
-import { DEFAULT_SETTINGS } from 'src/mandala-settings/state/default-settings';
 import { Store } from 'src/shared/store/store';
 import {
     DocumentsPreferences,
     Settings,
 } from 'src/mandala-settings/state/settings-type';
-import { Settings_0_5_4 } from 'src/mandala-settings/state/migrations/old-settings-type';
 import { registerFileMenuEvent } from 'src/obsidian/events/workspace/register-file-menu-event';
 import {
     addCommands,
@@ -28,7 +25,6 @@ import {
     customIcons,
     loadCustomIcons,
 } from 'src/shared/helpers/load-custom-icons';
-import { migrateSettings } from 'src/mandala-settings/state/migrations/migrate-settings';
 import { toggleFileViewType } from 'src/obsidian/events/workspace/effects/toggle-file-view-type';
 import { getActiveFile } from 'src/obsidian/commands/helpers/get-active-file';
 import { createMandalaGridDocument } from 'src/obsidian/events/workspace/effects/create-mandala-document';
@@ -57,6 +53,8 @@ import { setInterfaceLanguage } from 'src/lang/interface-language';
 import { MandalaGridSettingTab } from 'src/obsidian/settings/mandala-grid-setting-tab';
 import { __dev__ } from 'src/shared/helpers/logger';
 import { PerfRecorder } from 'src/perf/perf-recorder';
+import { SettingsPersistence } from 'src/mandala-settings/state/settings-persistence';
+import { applySettingsSnapshotToView } from 'src/stores/view/subscriptions/on-view-mount';
 
 export type SettingsStore = Store<Settings, SettingsActions>;
 export type PluginStore = Store<PluginState, PluginStoreActions>;
@@ -69,8 +67,10 @@ export default class MandalaGrid extends Plugin {
     private timeoutReferences: Set<number> = new Set();
     private saveSettingsTimeout: number | null = null;
     private refreshMandalaEmbedTimeout: number | null = null;
-    private isSavingSettings = false;
     private hasPendingSettingsSave = false;
+    private settingsSavePromise: Promise<void> | null = null;
+    private applyingExternalSettings = false;
+    private settingsPersistence!: SettingsPersistence;
     private pendingMandalaEmbedRefreshAll = false;
     private pendingMandalaEmbedChangedPaths = new Set<string>();
     private mandalaEmbedRefreshEpoch = 0;
@@ -120,27 +120,28 @@ export default class MandalaGrid extends Plugin {
 
     async saveSettings() {
         this.hasPendingSettingsSave = true;
-        if (this.isSavingSettings) return;
+        if (this.settingsSavePromise) return this.settingsSavePromise;
 
-        this.isSavingSettings = true;
+        const promise = this.runSettingsSave();
+        this.settingsSavePromise = promise;
         try {
-            while (this.hasPendingSettingsSave) {
-                this.hasPendingSettingsSave = false;
-                await this.saveData(this.settings.getValue());
-            }
+            await promise;
         } finally {
-            this.isSavingSettings = false;
+            if (this.settingsSavePromise === promise) {
+                this.settingsSavePromise = null;
+            }
         }
     }
 
     async loadSettings() {
-        const loaded: unknown = await this.loadData();
-        const rawSettings =
-            loaded && typeof loaded === 'object'
-                ? (loaded as Settings | Settings_0_5_4)
-                : {};
-        const settings = deepMerge(rawSettings, DEFAULT_SETTINGS()) as Settings;
-        migrateSettings(settings);
+        const dataPath = normalizePath(
+            `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/data.json`,
+        );
+        this.settingsPersistence = new SettingsPersistence(
+            this.app.vault.adapter,
+            dataPath,
+        );
+        const settings = await this.settingsPersistence.load();
         setInterfaceLanguage(settings.general.interfaceLanguage);
         this.settings = new Store<Settings, SettingsActions>(
             settings,
@@ -149,6 +150,11 @@ export default class MandalaGrid extends Plugin {
         );
         this.settings.subscribe((_state, _action, initialRun) => {
             if (initialRun) return;
+            if (_action?.type === 'settings/documents/update-document-path') {
+                this.settingsPersistence.recordDocumentPathMove(
+                    _action.payload,
+                );
+            }
             const nextOrientation =
                 this.settings.getValue().view.mandalaGridOrientation;
             if (this.lastMandalaGridOrientation !== nextOrientation) {
@@ -169,9 +175,42 @@ export default class MandalaGrid extends Plugin {
                 this.lastWeekPlanEnabled = nextWeekPlanEnabled;
                 this.refreshCommands();
             }
-            this.queueSettingsSave();
+            if (!this.applyingExternalSettings) {
+                this.queueSettingsSave();
+            }
         });
         settingsSubscriptions(this);
+    }
+
+    onExternalSettingsChange() {
+        if (!this.settingsPersistence || !this.settings) return;
+        void this.settingsPersistence
+            .refresh(
+                () => this.settings.getValue(),
+                (settings) => {
+                    this.applyingExternalSettings = true;
+                    try {
+                        this.settings.set(settings);
+                    } finally {
+                        this.applyingExternalSettings = false;
+                    }
+                    for (const leaf of this.app.workspace.getLeavesOfType(
+                        MANDALA_VIEW_TYPE,
+                    )) {
+                        if (leaf.view instanceof MandalaView) {
+                            applySettingsSnapshotToView(leaf.view);
+                        }
+                    }
+                },
+            )
+            .then((hasPendingChanges) => {
+                if (hasPendingChanges) this.queueSettingsSave(0);
+            })
+            .catch((error) => {
+                onPluginError(error, 'subscriber', {
+                    type: 'settings/external-refresh',
+                });
+            });
     }
 
     refreshCommands() {
@@ -321,8 +360,25 @@ export default class MandalaGrid extends Plugin {
         }
         this.saveSettingsTimeout = window.setTimeout(() => {
             this.saveSettingsTimeout = null;
-            void this.saveSettings();
+            void this.saveSettings().catch(() => undefined);
         }, delay_ms);
+    }
+
+    private async runSettingsSave() {
+        while (this.hasPendingSettingsSave) {
+            this.hasPendingSettingsSave = false;
+            try {
+                await this.settingsPersistence.save(() =>
+                    this.settings.getValue(),
+                );
+            } catch (error) {
+                this.hasPendingSettingsSave = true;
+                onPluginError(error, 'subscriber', {
+                    type: 'settings/save',
+                });
+                throw error;
+            }
+        }
     }
 
     private registerEvents() {
@@ -388,7 +444,7 @@ export default class MandalaGrid extends Plugin {
             this.refreshMandalaEmbedTimeout = null;
         }
         if (this.hasPendingSettingsSave) {
-            void this.saveSettings();
+            void this.saveSettings().catch(() => undefined);
         }
         for (const timeout of this.timeoutReferences) {
             window.clearTimeout(timeout);
