@@ -16,6 +16,7 @@
         "test": "vitest run",
         "prepare": "husky install",
         "lint": "eslint src",
+        "lint:community": "eslint .",
         "lint:review": "eslint \"src/**/*.{ts,svelte}\" --ignore-pattern \"**/*.spec.ts\" --ignore-pattern \"src/shared/test-helpers/**\"",
         "lint:fix": "eslint . --fix"
     },
@@ -38,7 +39,7 @@
         "esbuild-plugin-inline-worker": "0.1.1",
         "esbuild-svelte": "0.9.5",
         "eslint": "^9.39.2",
-        "eslint-plugin-obsidianmd": "^0.3.0",
+        "eslint-plugin-obsidianmd": "^0.6.0",
         "eslint-plugin-svelte": "^3.14.0",
         "husky": "8.0.3",
         "jsdom": "24.0.0",
