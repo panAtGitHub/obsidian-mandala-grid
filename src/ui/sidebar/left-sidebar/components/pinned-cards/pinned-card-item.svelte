@@ -112,10 +112,8 @@
     }
 
     .pinned-list-item:active {
-        background: var(
-            --pinned-item-bg,
-            var(--background-modifier-active-hover)
-        );
+        /* The mobile sidebar is translucent; an active-hover token may expose the grid behind it. */
+        background: var(--pinned-item-bg, var(--background-primary-alt));
     }
 
     .pinned-list-item.selected {
