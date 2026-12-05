@@ -304,8 +304,8 @@
 
     .sidebar.is-mobile .sidebar-panel {
         flex: 1 1 auto;
-        width: min(var(--sidebar-width), calc(100% - 16px));
-        max-width: calc(100% - 16px);
+        width: 100%;
+        max-width: none;
         min-height: 0;
     }
 </style>
