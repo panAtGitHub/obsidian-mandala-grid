@@ -27,6 +27,10 @@ vi.mock('obsidian', () => {
             getLine: ReturnType<typeof vi.fn>;
         };
         containerEl: {
+            classList: {
+                add: ReturnType<typeof vi.fn>;
+                remove: ReturnType<typeof vi.fn>;
+            };
             querySelector: ReturnType<typeof vi.fn>;
         };
 
@@ -42,6 +46,10 @@ vi.mock('obsidian', () => {
                 getLine: vi.fn(),
             };
             this.containerEl = {
+                classList: {
+                    add: vi.fn(),
+                    remove: vi.fn(),
+                },
                 querySelector: vi.fn(() => null),
             };
         }
