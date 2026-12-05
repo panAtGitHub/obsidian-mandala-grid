@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Menu, Platform } from 'obsidian';
-    import { tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { derived } from 'svelte/store';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import type { SavedSearch } from 'src/mandala-settings/state/settings-type';
@@ -25,12 +25,14 @@
         type SidebarItemContent,
     } from 'src/ui/sidebar/left-sidebar/helpers/parse-sidebar-item-content';
     import type { NodeSearchResult } from 'src/stores/view/subscriptions/effects/document-search/document-search';
+    import type { MobileSavedSearchReturnSnapshot } from 'src/stores/view/view-state-type';
     import PinnedCardItem from '../pinned-cards/pinned-card-item.svelte';
     import {
         focusSidebarItem,
         reconcileSidebarFocus,
         requestLeftSidebarFocus,
         resolveSavedSearchReturnSection,
+        resolveSavedSearchScrollTop,
         type SavedSearchBrowseHistory,
     } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
@@ -108,6 +110,7 @@
     }));
 
     const selectSearch = (search: SavedSearch) => {
+        cancelPendingMobileReturn();
         view.viewStore.dispatch({
             type: 'view/left-sidebar/set-search-key',
             payload: { key: getSavedSearchKey(search.query) },
@@ -116,6 +119,7 @@
     };
 
     const removeSearch = () => {
+        cancelPendingMobileReturn();
         if (!selectedSearch) return;
         const path = view.getCurrentFilePath();
         if (!path) return;
@@ -169,6 +173,177 @@
         previousSections: [],
         lastTargetSection: null,
     };
+    let pendingMobileReturn: MobileSavedSearchReturnSnapshot | null = null;
+    let mobileReturnRequestId = 0;
+
+    const cancelPendingMobileReturn = () => {
+        pendingMobileReturn = null;
+        mobileReturnRequestId += 1;
+    };
+
+    const getListItems = () =>
+        listElement
+            ? Array.from(
+                  listElement.querySelectorAll<HTMLElement>(
+                      '.pinned-list-item[data-section]',
+                  ),
+              )
+            : [];
+
+    const getItemTop = (item: HTMLElement) => {
+        if (!listElement) return null;
+        const listRect = listElement.getBoundingClientRect();
+        const itemRect = item.getBoundingClientRect();
+        return itemRect.top - listRect.top + listElement.scrollTop;
+    };
+
+    const captureVisibleAnchor = () => {
+        if (!listElement) return undefined;
+        const listRect = listElement.getBoundingClientRect();
+        if (listRect.bottom <= listRect.top) return undefined;
+        const item = getListItems().find((candidate) => {
+            const rect = candidate.getBoundingClientRect();
+            return rect.bottom > listRect.top && rect.top < listRect.bottom;
+        });
+        if (!item?.dataset.section) return undefined;
+        const rect = item.getBoundingClientRect();
+        return {
+            section: item.dataset.section,
+            offsetTop: rect.top - listRect.top,
+        };
+    };
+
+    const captureMobileSavedSearchReturn = (
+        editedSection: string,
+    ): MobileSavedSearchReturnSnapshot | null => {
+        if (
+            !Platform.isMobile ||
+            !view.plugin.settings.getValue().view.showLeftSidebar ||
+            $sidebarMode !== 'search' ||
+            !selectedSearch ||
+            !listElement
+        ) {
+            return null;
+        }
+        const filePath = view.getCurrentFilePath();
+        if (!filePath) return null;
+        const visibleAnchor = captureVisibleAnchor();
+
+        return {
+            filePath,
+            searchKey: getSavedSearchKey(selectedSearch.query),
+            editedSection,
+            historyBySearch: Array.from(browseState.history.entries()).map(
+                ([key, history]) => ({ key, ...history }),
+            ),
+            previousSections: [...browseState.previousSections],
+            lastTargetSection: browseState.lastTargetSection,
+            scrollTop: listElement.scrollTop,
+            ...(visibleAnchor ? { visibleAnchor } : {}),
+        };
+    };
+
+    const getSearchHistory = (snapshot: MobileSavedSearchReturnSnapshot) => {
+        const history = snapshot.historyBySearch.find(
+            (entry) => entry.key === snapshot.searchKey,
+        );
+        return history
+            ? { latest: history.latest, previous: history.previous }
+            : null;
+    };
+
+    const restoreMobileSavedSearchReturn = (
+        snapshot: MobileSavedSearchReturnSnapshot,
+        requestId: number,
+    ) => {
+        if (
+            requestId !== mobileReturnRequestId ||
+            pendingMobileReturn !== snapshot ||
+            !Platform.isMobile ||
+            !view.plugin.settings.getValue().view.showLeftSidebar ||
+            view.getCurrentFilePath() !== snapshot.filePath
+        ) {
+            return;
+        }
+        const ui = view.viewStore.getValue().ui;
+        if (
+            ui.leftSidebarMode !== 'search' ||
+            ui.leftSidebarSearchKey !== snapshot.searchKey ||
+            !listElement
+        ) {
+            cancelPendingMobileReturn();
+            return;
+        }
+
+        const nextSections = sidebarResults.map((result) => result.section);
+        const history =
+            getSearchHistory(snapshot) ??
+            (snapshot.previousSections.includes(snapshot.editedSection)
+                ? { latest: snapshot.editedSection, previous: null }
+                : null);
+        const targetSection = resolveSavedSearchReturnSection(
+            history,
+            snapshot.previousSections,
+            nextSections,
+            snapshot.lastTargetSection,
+        );
+
+        browseState.filePath = snapshot.filePath;
+        browseState.searchKey = snapshot.searchKey;
+        browseState.history.clear();
+        for (const entry of snapshot.historyBySearch) {
+            if (
+                searches.some(
+                    (search) => getSavedSearchKey(search.query) === entry.key,
+                )
+            ) {
+                browseState.history.set(entry.key, {
+                    latest: entry.latest,
+                    previous: entry.previous,
+                });
+            }
+        }
+        browseState.previousSections = nextSections;
+        browseState.lastTargetSection = targetSection;
+        returnNodeId =
+            sidebarResults.find((result) => result.section === targetSection)
+                ?.nodeId ?? null;
+
+        const targetItem = getListItems().find(
+            (item) => item.dataset.section === targetSection,
+        );
+        const targetTop = targetItem ? getItemTop(targetItem) : null;
+        const anchorOffsetTop =
+            snapshot.visibleAnchor?.section === targetSection
+                ? snapshot.visibleAnchor.offsetTop
+                : undefined;
+        listElement.scrollTop = resolveSavedSearchScrollTop({
+            currentScrollTop: snapshot.scrollTop,
+            scrollHeight: listElement.scrollHeight,
+            clientHeight: listElement.clientHeight,
+            targetTop,
+            targetHeight: targetItem?.getBoundingClientRect().height ?? 0,
+            anchorOffsetTop,
+        });
+        pendingMobileReturn = null;
+        mobileReturnRequestId += 1;
+    };
+
+    onMount(() =>
+        view.registerMobileSavedSearchReturnCapture(
+            captureMobileSavedSearchReturn,
+        ),
+    );
+
+    onMount(() =>
+        view.registerMobileSavedSearchReturnConsumer((snapshot) => {
+            pendingMobileReturn = snapshot;
+            const requestId = ++mobileReturnRequestId;
+            void tick().then(() => {
+                restoreMobileSavedSearchReturn(snapshot, requestId);
+            });
+        }),
+    );
 
     $: {
         const nextNodeIds = sidebarResults.map((result) => result.nodeId);
@@ -257,7 +432,6 @@
 
     const recordBrowse = (section: string) => {
         if (
-            Platform.isMobile ||
             $sidebarMode !== 'search' ||
             !selectedSearch ||
             !$savedSearchState.filePath ||
@@ -308,6 +482,7 @@
     };
 
     const handleClick = (result: SidebarSearchResult) => {
+        cancelPendingMobileReturn();
         focusedNodeId = result.nodeId;
         if (Platform.isMobile) {
             confirmItem(result);

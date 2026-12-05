@@ -510,12 +510,17 @@ export const startSectionNativeEditorSession = async (
             isDayPlanScene,
         );
         const ui = view.viewStore?.getValue?.().ui;
+        const mobileSavedSearchReturn =
+            view.captureMobileSavedSearchReturn?.(section) ?? undefined;
         const leftSidebarState: LeftSidebarStateSnapshot | undefined = ui
             ? {
                   leftSidebarMode: ui.leftSidebarMode,
                   leftSidebarCardDisplay: ui.leftSidebarCardDisplay,
                   leftSidebarPinnedSortMode: ui.leftSidebarPinnedSortMode,
                   leftSidebarSearchKey: ui.leftSidebarSearchKey,
+                  ...(mobileSavedSearchReturn
+                      ? { mobileSavedSearchReturn }
+                      : {}),
               }
             : undefined;
         await view.app.vault.adapter.write(

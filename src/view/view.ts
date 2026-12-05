@@ -32,6 +32,7 @@ import {
     normalizeWeekPlanCalendarSlots,
     ViewState,
     type LeftSidebarStateSnapshot,
+    type MobileSavedSearchReturnSnapshot,
     type WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
 import { ViewStoreAction } from 'src/stores/view/view-store-actions';
@@ -154,6 +155,12 @@ const persistenceByDocumentStore = new WeakMap<
     DocumentStore,
     DocumentPersistence
 >();
+type MobileSavedSearchReturnCapture = (
+    editedSection: string,
+) => MobileSavedSearchReturnSnapshot | null;
+type MobileSavedSearchReturnConsumer = (
+    snapshot: MobileSavedSearchReturnSnapshot,
+) => void;
 export type ViewStore = Store<ViewState, ViewStoreAction, MandalaGridDocument>;
 export type SaveDocumentMode = 'content-only' | 'structural';
 export type SaveDocumentOptions = {
@@ -177,6 +184,12 @@ export class MandalaView extends TextFileView {
     zoomFactor: number;
     dayPlanHotCores: Set<string> = new Set();
     private pendingEphemeralState: unknown = null;
+    private pendingMobileSavedSearchReturn: MobileSavedSearchReturnSnapshot | null =
+        null;
+    private mobileSavedSearchReturnCapture: MobileSavedSearchReturnCapture | null =
+        null;
+    private mobileSavedSearchReturnConsumer: MobileSavedSearchReturnConsumer | null =
+        null;
     private consumedBootstrapEphemeralState: unknown = null;
     private hasPendingExplicitJump = false;
     private focusMandalaSectionRequestId = 0;
@@ -396,6 +409,50 @@ export class MandalaView extends TextFileView {
 
     getCurrentFilePath() {
         return this.activeFilePath ?? this.file?.path ?? null;
+    }
+
+    registerMobileSavedSearchReturnCapture(
+        capture: MobileSavedSearchReturnCapture,
+    ) {
+        this.mobileSavedSearchReturnCapture = capture;
+        return () => {
+            if (this.mobileSavedSearchReturnCapture === capture) {
+                this.mobileSavedSearchReturnCapture = null;
+            }
+        };
+    }
+
+    captureMobileSavedSearchReturn(editedSection: string) {
+        return this.mobileSavedSearchReturnCapture?.(editedSection) ?? null;
+    }
+
+    registerMobileSavedSearchReturnConsumer(
+        consumer: MobileSavedSearchReturnConsumer,
+    ) {
+        this.mobileSavedSearchReturnConsumer = consumer;
+        if (
+            this.pendingMobileSavedSearchReturn &&
+            !this.pendingEphemeralState
+        ) {
+            const snapshot = this.pendingMobileSavedSearchReturn;
+            this.pendingMobileSavedSearchReturn = null;
+            consumer(snapshot);
+        }
+        return () => {
+            if (this.mobileSavedSearchReturnConsumer === consumer) {
+                this.mobileSavedSearchReturnConsumer = null;
+            }
+        };
+    }
+
+    private publishMobileSavedSearchReturn(
+        snapshot: MobileSavedSearchReturnSnapshot,
+    ) {
+        if (this.mobileSavedSearchReturnConsumer) {
+            this.mobileSavedSearchReturnConsumer(snapshot);
+            return;
+        }
+        this.pendingMobileSavedSearchReturn = snapshot;
     }
 
     get isWorkingSetProjection() {
@@ -1051,6 +1108,86 @@ export class MandalaView extends TextFileView {
         });
     }
 
+    private readMobileSavedSearchReturn(
+        value: unknown,
+    ): MobileSavedSearchReturnSnapshot | null {
+        if (!value || typeof value !== 'object') return null;
+        const candidate = value as Record<string, unknown>;
+        const rawHistoryBySearch = candidate.historyBySearch;
+        const rawPreviousSections = candidate.previousSections;
+        const lastTargetSection = candidate.lastTargetSection;
+        const visibleAnchor = candidate.visibleAnchor;
+        if (
+            typeof candidate.filePath !== 'string' ||
+            typeof candidate.searchKey !== 'string' ||
+            typeof candidate.editedSection !== 'string' ||
+            !Array.isArray(rawHistoryBySearch) ||
+            !rawHistoryBySearch.every((entry) => {
+                if (!entry || typeof entry !== 'object') return false;
+                const item = entry as Record<string, unknown>;
+                return (
+                    typeof item.key === 'string' &&
+                    typeof item.latest === 'string' &&
+                    (item.previous === null ||
+                        typeof item.previous === 'string')
+                );
+            }) ||
+            !Array.isArray(rawPreviousSections) ||
+            !rawPreviousSections.every(
+                (section) => typeof section === 'string',
+            ) ||
+            (lastTargetSection !== null &&
+                typeof lastTargetSection !== 'string') ||
+            typeof candidate.scrollTop !== 'number' ||
+            !Number.isFinite(candidate.scrollTop)
+        ) {
+            return null;
+        }
+        const historyBySearch = rawHistoryBySearch as unknown[];
+        const previousSections = rawPreviousSections as string[];
+
+        let normalizedVisibleAnchor:
+            | MobileSavedSearchReturnSnapshot['visibleAnchor']
+            | undefined;
+        if (visibleAnchor !== undefined) {
+            if (!visibleAnchor || typeof visibleAnchor !== 'object') {
+                return null;
+            }
+            const anchor = visibleAnchor as Record<string, unknown>;
+            if (
+                typeof anchor.section !== 'string' ||
+                typeof anchor.offsetTop !== 'number' ||
+                !Number.isFinite(anchor.offsetTop)
+            ) {
+                return null;
+            }
+            normalizedVisibleAnchor = {
+                section: anchor.section,
+                offsetTop: anchor.offsetTop,
+            };
+        }
+
+        return {
+            filePath: candidate.filePath,
+            searchKey: candidate.searchKey,
+            editedSection: candidate.editedSection,
+            historyBySearch: historyBySearch.map((entry) => {
+                const item = entry as Record<string, unknown>;
+                return {
+                    key: item.key as string,
+                    latest: item.latest as string,
+                    previous: item.previous as string | null,
+                };
+            }),
+            previousSections: [...previousSections],
+            lastTargetSection,
+            scrollTop: candidate.scrollTop,
+            ...(normalizedVisibleAnchor
+                ? { visibleAnchor: normalizedVisibleAnchor }
+                : {}),
+        };
+    }
+
     private readLeftSidebarState(
         state: unknown,
     ): LeftSidebarStateSnapshot | null {
@@ -1076,11 +1213,16 @@ export class MandalaView extends TextFileView {
             return null;
         }
 
+        const mobileSavedSearchReturn = this.readMobileSavedSearchReturn(
+            candidate.mobileSavedSearchReturn,
+        );
+
         return {
             leftSidebarMode,
             leftSidebarCardDisplay,
             leftSidebarPinnedSortMode,
             leftSidebarSearchKey,
+            ...(mobileSavedSearchReturn ? { mobileSavedSearchReturn } : {}),
         };
     }
 
@@ -1129,6 +1271,9 @@ export class MandalaView extends TextFileView {
         this.activeFilePath = null;
         this.lastLoadedBody = '';
         this.lastLoadedFrontmatter = '';
+        this.pendingMobileSavedSearchReturn = null;
+        this.mobileSavedSearchReturnCapture = null;
+        this.mobileSavedSearchReturnConsumer = null;
         this.cachedActivation = null;
         this.lastActivationNotice = null;
         this.sourceRuntime = null;
@@ -1188,17 +1333,32 @@ export class MandalaView extends TextFileView {
     setEphemeralState(state: unknown) {
         super.setEphemeralState(state);
         if (!state) return;
+        const documentLoaded =
+            this.documentStore.getValue().document.columns.length > 0 ||
+            Boolean(this.sourceRuntime?.index.diagnostics.valid);
         const leftSidebarState = this.readLeftSidebarState(state);
         if (leftSidebarState) {
             this.restoreLeftSidebarState(leftSidebarState);
+            const mobileSavedSearchReturn =
+                leftSidebarState.mobileSavedSearchReturn;
+            if (mobileSavedSearchReturn) {
+                if (documentLoaded) {
+                    this.pendingMobileSavedSearchReturn = null;
+                    this.publishMobileSavedSearchReturn(
+                        mobileSavedSearchReturn,
+                    );
+                } else {
+                    this.pendingMobileSavedSearchReturn =
+                        mobileSavedSearchReturn;
+                }
+            } else {
+                this.pendingMobileSavedSearchReturn = null;
+            }
         }
         if (this.isExplicitJumpState(state)) {
             this.hasPendingExplicitJump = true;
             this.cancelFocusMandalaSection();
         }
-        const documentLoaded =
-            this.documentStore.getValue().document.columns.length > 0 ||
-            Boolean(this.sourceRuntime?.index.diagnostics.valid);
         if (!documentLoaded) {
             this.pendingEphemeralState = state;
             return;

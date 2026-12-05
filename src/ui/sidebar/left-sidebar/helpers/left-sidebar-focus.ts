@@ -81,6 +81,47 @@ export type SavedSearchBrowseHistory = {
     previous: string | null;
 };
 
+export type SavedSearchScrollPosition = {
+    currentScrollTop: number;
+    scrollHeight: number;
+    clientHeight: number;
+    targetTop: number | null;
+    targetHeight: number;
+    anchorOffsetTop?: number;
+};
+
+export const resolveSavedSearchScrollTop = ({
+    currentScrollTop,
+    scrollHeight,
+    clientHeight,
+    targetTop,
+    targetHeight,
+    anchorOffsetTop,
+}: SavedSearchScrollPosition) => {
+    const maxScrollTop = Math.max(0, scrollHeight - clientHeight);
+    const clamp = (value: number) =>
+        Math.min(Math.max(Number.isFinite(value) ? value : 0, 0), maxScrollTop);
+
+    if (targetTop === null || !Number.isFinite(targetTop)) {
+        return clamp(currentScrollTop);
+    }
+
+    const targetBottom = targetTop + Math.max(0, targetHeight);
+    const initialScrollTop =
+        anchorOffsetTop !== undefined
+            ? targetTop - anchorOffsetTop
+            : currentScrollTop;
+    let nextScrollTop = clamp(initialScrollTop);
+    if (anchorOffsetTop === undefined) {
+        if (targetTop < nextScrollTop) {
+            nextScrollTop = clamp(targetTop);
+        } else if (targetBottom > nextScrollTop + clientHeight) {
+            nextScrollTop = clamp(targetBottom - clientHeight);
+        }
+    }
+    return nextScrollTop;
+};
+
 export const resolveSavedSearchReturnSection = (
     history: SavedSearchBrowseHistory | null,
     previousSections: readonly string[],

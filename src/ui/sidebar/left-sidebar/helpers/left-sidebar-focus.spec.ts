@@ -7,6 +7,7 @@ import {
     requestLeftSidebarFocus,
     reconcileSidebarFocus,
     resolveSavedSearchReturnSection,
+    resolveSavedSearchScrollTop,
 } from 'src/ui/sidebar/left-sidebar/helpers/left-sidebar-focus';
 
 const createList = () => {
@@ -154,5 +155,39 @@ describe('left sidebar focus helpers', () => {
         expect(
             resolveSavedSearchReturnSection(null, [], ['75', '76']),
         ).toBeNull();
+    });
+
+    it('keeps the visible anchor when the saved-search list is rebuilt', () => {
+        expect(
+            resolveSavedSearchScrollTop({
+                currentScrollTop: 240,
+                scrollHeight: 1200,
+                clientHeight: 400,
+                targetTop: 520,
+                targetHeight: 96,
+                anchorOffsetTop: 140,
+            }),
+        ).toBe(380);
+    });
+
+    it('reveals a surviving target without moving beyond the list', () => {
+        expect(
+            resolveSavedSearchScrollTop({
+                currentScrollTop: 240,
+                scrollHeight: 900,
+                clientHeight: 400,
+                targetTop: 80,
+                targetHeight: 120,
+            }),
+        ).toBe(80);
+        expect(
+            resolveSavedSearchScrollTop({
+                currentScrollTop: 240,
+                scrollHeight: 500,
+                clientHeight: 400,
+                targetTop: 480,
+                targetHeight: 80,
+            }),
+        ).toBe(100);
     });
 });

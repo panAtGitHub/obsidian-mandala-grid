@@ -108,6 +108,7 @@ const createView = ({
     editorReadyDelayMs,
     initialEditorContent = '',
     leftSidebarState,
+    mobileSavedSearchReturn,
 }: {
     sectionContent: string;
     variant?: 'default' | 'day-plan';
@@ -119,6 +120,7 @@ const createView = ({
         leftSidebarPinnedSortMode: 'section' | 'color' | 'colored';
         leftSidebarSearchKey: string;
     };
+    mobileSavedSearchReturn?: object;
 }) => {
     const markdownView = createMarkdownViewMock();
     const sourceFile = createTFileMock(`daily-${++viewSequence}.md`);
@@ -280,6 +282,9 @@ const createView = ({
             variant,
         }),
         flushPendingSaves: vi.fn(async () => {}),
+        captureMobileSavedSearchReturn: vi.fn(
+            () => mobileSavedSearchReturn ?? null,
+        ),
         viewStore: leftSidebarState
             ? { getValue: () => ({ ui: leftSidebarState }) }
             : undefined,
@@ -679,9 +684,19 @@ describe('section-native-editor-session initial cursor placement', () => {
             leftSidebarPinnedSortMode: 'colored' as const,
             leftSidebarSearchKey: '⭕',
         };
+        const mobileSavedSearchReturn = {
+            filePath: 'daily.md',
+            searchKey: '⭕',
+            editedSection: '1.1',
+            historyBySearch: [{ key: '⭕', latest: '1.1', previous: '1.0' }],
+            previousSections: ['1.0', '1.1', '1.2'],
+            lastTargetSection: '1.1',
+            scrollTop: 120,
+        };
         const { view, saveCallbacks, openFileMock } = createView({
             sectionContent,
             leftSidebarState,
+            mobileSavedSearchReturn,
         });
 
         await startSectionNativeEditorSession(view as never, 'node-1');
@@ -690,9 +705,16 @@ describe('section-native-editor-session initial cursor placement', () => {
         await vi.waitFor(() => {
             expect(openFileMock).toHaveBeenLastCalledWith(expect.any(TFile), {
                 active: true,
-                eState: { line: 7, leftSidebarState },
+                eState: {
+                    line: 7,
+                    leftSidebarState: {
+                        ...leftSidebarState,
+                        mobileSavedSearchReturn,
+                    },
+                },
             });
         });
+        expect(view.captureMobileSavedSearchReturn).toHaveBeenCalledWith('1.1');
     });
 
     it('reports a return failure and keeps the temporary session for retry', async () => {

@@ -67,6 +67,29 @@ describe('consumePendingEphemeralState', () => {
         expect(pendingState).toEqual({ line: 12, subpath: '#继续处理' });
     });
 
+    it('keeps saved-search return data after consuming the line', () => {
+        const mobileSavedSearchReturn = {
+            filePath: 'daily.md',
+            searchKey: '⭕',
+            editedSection: '1.1',
+            historyBySearch: [],
+            previousSections: ['1.1'],
+            lastTargetSection: '1.1',
+            scrollTop: 40,
+        };
+        const pendingState = {
+            line: 12,
+            leftSidebarState: { mobileSavedSearchReturn },
+        };
+
+        expect(
+            consumePendingEphemeralState(pendingState, pendingState),
+        ).toEqual({
+            consumed: true,
+            nextState: { leftSidebarState: { mobileSavedSearchReturn } },
+        });
+    });
+
     it('replays an unconsumed line jump', () => {
         const pendingState = { line: 12 };
         const differentState = { line: 20 };

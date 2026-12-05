@@ -60,11 +60,30 @@ export type SearchSectionSortOrder = 'asc' | 'desc';
 export type LeftSidebarMode = 'cards' | 'search';
 export type LeftSidebarCardDisplay = 'summary' | 'full';
 export type LeftSidebarPinnedSortMode = 'section' | 'color' | 'colored';
+export type MobileSavedSearchBrowseHistory = {
+    key: string;
+    latest: string;
+    previous: string | null;
+};
+export type MobileSavedSearchReturnSnapshot = {
+    filePath: string;
+    searchKey: string;
+    editedSection: string;
+    historyBySearch: MobileSavedSearchBrowseHistory[];
+    previousSections: string[];
+    lastTargetSection: string | null;
+    scrollTop: number;
+    visibleAnchor?: {
+        section: string;
+        offsetTop: number;
+    };
+};
 export type LeftSidebarStateSnapshot = {
     leftSidebarMode: LeftSidebarMode;
     leftSidebarCardDisplay: LeftSidebarCardDisplay;
     leftSidebarPinnedSortMode: LeftSidebarPinnedSortMode;
     leftSidebarSearchKey: string;
+    mobileSavedSearchReturn?: MobileSavedSearchReturnSnapshot;
 };
 
 type ViewStateDocumentKey = `${'doc'}ument`;
