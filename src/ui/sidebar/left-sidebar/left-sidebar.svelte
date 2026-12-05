@@ -277,16 +277,20 @@
     }
 
     .sidebar.is-mobile {
+        --sidebar-tab-rail-width: 64px;
+        position: absolute;
+        inset: 0;
+        z-index: 20;
         display: none;
         width: 100%;
-        height: auto;
-        max-height: min(210px, 32dvh);
+        height: 100%;
+        max-height: none;
         min-height: 0;
         padding: 8px 0;
         gap: 8px;
-        background: var(--background-primary);
+        background: rgba(0, 0, 0, 0.2);
+        background-blend-mode: multiply;
         box-sizing: border-box;
-        border-bottom: 1px solid var(--background-modifier-border);
         box-shadow: none;
     }
 
@@ -296,5 +300,12 @@
 
     .sidebar.is-mobile .resizer {
         display: none;
+    }
+
+    .sidebar.is-mobile .sidebar-panel {
+        flex: 1 1 auto;
+        width: min(var(--sidebar-width), calc(100% - 16px));
+        max-width: calc(100% - 16px);
+        min-height: 0;
     }
 </style>

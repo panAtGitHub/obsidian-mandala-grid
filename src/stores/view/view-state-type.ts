@@ -60,6 +60,12 @@ export type SearchSectionSortOrder = 'asc' | 'desc';
 export type LeftSidebarMode = 'cards' | 'search';
 export type LeftSidebarCardDisplay = 'summary' | 'full';
 export type LeftSidebarPinnedSortMode = 'section' | 'color' | 'colored';
+export type LeftSidebarStateSnapshot = {
+    leftSidebarMode: LeftSidebarMode;
+    leftSidebarCardDisplay: LeftSidebarCardDisplay;
+    leftSidebarPinnedSortMode: LeftSidebarPinnedSortMode;
+    leftSidebarSearchKey: string;
+};
 
 type ViewStateDocumentKey = `${'doc'}ument`;
 

@@ -124,6 +124,7 @@ export const englishMessages = {
     '复制标题链接（不带 !）': 'Copy heading link (without !)',
     '切换 3×3 / 9×9': 'Toggle 3×3 / 9×9',
     九宫格: 'Mandala Grid',
+    返回九宫格: 'Return to grid',
     从左侧边栏取消固定: 'Unpin from left sidebar',
     固定到左侧边栏: 'Pin to left sidebar',
     排序子项: 'Sort child items',

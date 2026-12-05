@@ -1,9 +1,11 @@
 <script lang="ts">
     import Button from 'src/shared/ui/button.svelte';
-    import { PanelLeftDashed } from 'lucide-svelte';
+    import { ArrowLeft, PanelLeftDashed } from 'lucide-svelte';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
+    import { Platform } from 'obsidian';
     import { lang } from 'src/lang/lang';
+    import { tx } from 'src/lang/translate';
 
     const view = getView();
 
@@ -22,10 +24,16 @@
             on:click={toggleLeftSidebar}
             active={$show}
             classes="topbar-button"
-            label={lang.toolbar_toggle_left_sidebar}
+            label={Platform.isMobile && $show
+                ? tx('返回九宫格')
+                : lang.toolbar_toggle_left_sidebar}
             tooltipPosition="bottom"
         >
-            <PanelLeftDashed class="svg-icon" size="32" />
+            {#if Platform.isMobile && $show}
+                <ArrowLeft class="svg-icon" size="24" />
+            {:else}
+                <PanelLeftDashed class="svg-icon" size="32" />
+            {/if}
         </Button>
     </div>
 </div>

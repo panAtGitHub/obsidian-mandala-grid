@@ -8,12 +8,9 @@
     import TabHeader from 'src/ui/sidebar/left-sidebar/components/tab-header/tab-header.svelte';
     import SearchNavigationButtons from './components/search/search-navigation-buttons.svelte';
     import SearchActions from './components/search-actions.svelte';
-    import { writable, derived } from 'svelte/store';
-    import { Menu } from 'lucide-svelte';
+    import { derived } from 'svelte/store';
     import { Platform } from 'obsidian';
     import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
-    import Button from 'src/shared/ui/button.svelte';
-    import { lang } from 'src/lang/lang';
     import { tx } from 'src/lang/translate';
     import { getCurrentFileSavedSearches } from 'src/mandala-settings/state/current-file/current-file-preferences';
     import {
@@ -34,11 +31,6 @@
         view.viewStore,
         (state) => state.ui.leftSidebarMode,
     );
-
-    const showControls = writable(false);
-    const toggleShowControls = () => {
-        showControls.update((v) => !v);
-    };
 
     // The center controls (9x9/3x3) live in toolbar-center.svelte.
 
@@ -114,42 +106,29 @@
     };
 
     const isMobile = Platform.isMobile;
-    const closeMobileControls = () => showControls.set(false);
 </script>
 
 <div class="toolbar-left" data-search-open={$search.showInput}>
     <div class="toolbar-group">
-        <div class="mobile-toggle">
-            <Button
-                active={$showControls}
-                classes="topbar-button"
-                label={lang.controls_toggle_bar}
-                on:click={toggleShowControls}
-                tooltipPosition="bottom"
-            >
-                <Menu class="svg-icon" />
-            </Button>
-        </div>
-
-        {#if isMobile && $showLeftSidebar}
-            <div class="mobile-sidebar-controls">
-                <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
-                <LeftSidebarCardDisplayToggle />
+        {#if isMobile}
+            <LeftSidebarToggle />
+            {#if $showLeftSidebar}
+                <div class="mobile-sidebar-controls">
+                    <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
+                    <LeftSidebarCardDisplayToggle />
+                    <SearchToggle />
+                </div>
+            {/if}
+        {:else}
+            <div class="buttons-group-wrapper">
+                <LeftSidebarToggle />
+                {#if $showLeftSidebar}
+                    <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
+                    <LeftSidebarCardDisplayToggle />
+                {/if}
+                <SearchToggle />
             </div>
         {/if}
-
-        <div
-            class="buttons-group-wrapper"
-            class:topbar-mobile-popover={isMobile}
-            data-visible={$showControls}
-        >
-            <LeftSidebarToggle afterToggle={closeMobileControls} />
-            {#if !isMobile && $showLeftSidebar}
-                <TabHeader mode={$sidebarMode} onChange={setSidebarMode} />
-                <LeftSidebarCardDisplayToggle />
-            {/if}
-            <SearchToggle />
-        </div>
     </div>
 </div>
 
@@ -212,32 +191,32 @@
         margin-left: 6px;
     }
 
-    .mobile-toggle {
-        display: none;
-    }
-
     .mobile-sidebar-controls {
         display: none;
         align-items: center;
         gap: var(--size-4-2);
         flex: 0 0 auto;
+        min-width: 0;
     }
 
     :global(.is-mobile) {
-        & .mobile-toggle {
-            display: block;
-        }
         & .mobile-sidebar-controls {
             display: flex;
         }
         & .toolbar-group {
             gap: 6px;
         }
-        & .buttons-group-wrapper[data-visible='true'] {
-            top: 45px;
-            left: var(--size-4-2);
+        & .toolbar-left,
+        & .toolbar-group {
+            min-width: 0;
+            max-width: 100%;
         }
-        & .buttons-group-wrapper[data-visible='false'] {
+        & .mobile-sidebar-controls {
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: none;
+        }
+        & .mobile-sidebar-controls::-webkit-scrollbar {
             display: none;
         }
     }

@@ -31,6 +31,7 @@ import {
     DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
     normalizeWeekPlanCalendarSlots,
     ViewState,
+    type LeftSidebarStateSnapshot,
     type WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
 import { ViewStoreAction } from 'src/stores/view/view-store-actions';
@@ -1050,6 +1051,60 @@ export class MandalaView extends TextFileView {
         });
     }
 
+    private readLeftSidebarState(
+        state: unknown,
+    ): LeftSidebarStateSnapshot | null {
+        if (!state || typeof state !== 'object') return null;
+        const snapshot = (state as { leftSidebarState?: unknown })
+            .leftSidebarState;
+        if (!snapshot || typeof snapshot !== 'object') return null;
+
+        const candidate = snapshot as Record<string, unknown>;
+        const leftSidebarMode = candidate.leftSidebarMode;
+        const leftSidebarCardDisplay = candidate.leftSidebarCardDisplay;
+        const leftSidebarPinnedSortMode = candidate.leftSidebarPinnedSortMode;
+        const leftSidebarSearchKey = candidate.leftSidebarSearchKey;
+        if (
+            (leftSidebarMode !== 'cards' && leftSidebarMode !== 'search') ||
+            (leftSidebarCardDisplay !== 'summary' &&
+                leftSidebarCardDisplay !== 'full') ||
+            (leftSidebarPinnedSortMode !== 'section' &&
+                leftSidebarPinnedSortMode !== 'color' &&
+                leftSidebarPinnedSortMode !== 'colored') ||
+            typeof leftSidebarSearchKey !== 'string'
+        ) {
+            return null;
+        }
+
+        return {
+            leftSidebarMode,
+            leftSidebarCardDisplay,
+            leftSidebarPinnedSortMode,
+            leftSidebarSearchKey,
+        };
+    }
+
+    private restoreLeftSidebarState(state: LeftSidebarStateSnapshot) {
+        this.viewStore.batch(() => {
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-mode',
+                payload: { mode: state.leftSidebarMode },
+            });
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-card-display',
+                payload: { display: state.leftSidebarCardDisplay },
+            });
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-pinned-sort-mode',
+                payload: { mode: state.leftSidebarPinnedSortMode },
+            });
+            this.viewStore.dispatch({
+                type: 'view/left-sidebar/set-search-key',
+                payload: { key: state.leftSidebarSearchKey },
+            });
+        });
+    }
+
     async onUnloadFile(_file?: TFile) {
         this.workingSetCooldown.cancel();
         this.cancelFocusMandalaSection();
@@ -1133,6 +1188,10 @@ export class MandalaView extends TextFileView {
     setEphemeralState(state: unknown) {
         super.setEphemeralState(state);
         if (!state) return;
+        const leftSidebarState = this.readLeftSidebarState(state);
+        if (leftSidebarState) {
+            this.restoreLeftSidebarState(leftSidebarState);
+        }
         if (this.isExplicitJumpState(state)) {
             this.hasPendingExplicitJump = true;
             this.cancelFocusMandalaSection();

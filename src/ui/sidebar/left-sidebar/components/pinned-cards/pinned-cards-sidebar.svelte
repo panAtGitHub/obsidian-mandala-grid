@@ -395,15 +395,50 @@
     }
 
     :global(.is-mobile) .pinned-cards-container {
-        height: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--sidebar-tab-rail-width);
+        grid-template-rows: minmax(0, 1fr);
+        column-gap: 8px;
+        height: 100%;
         min-height: 0;
-        padding-bottom: 8px;
+        min-width: 0;
+        padding: 0 8px 8px;
         overflow: hidden;
     }
 
     :global(.is-mobile) .pinned-list {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
         min-height: 0;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
+    }
+
+    :global(.is-mobile) .pinned-cards-container > :global(.pane-empty) {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    :global(.is-mobile) .pinned-sort-toggle {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        min-height: 0;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        overflow-y: auto;
+        padding: 0;
+    }
+
+    :global(.is-mobile) .pinned-sort-toggle button {
+        width: 100%;
+        min-height: 44px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        padding: 4px 2px;
+        font-size: 11px;
     }
 </style>

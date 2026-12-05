@@ -17,6 +17,7 @@ import { MandalaSourceRuntime } from 'src/mandala-document/runtime/source-docume
 import { patchSectionContents } from 'src/mandala-document/runtime/patch-section-contents';
 import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 import { id } from 'src/shared/helpers/id';
+import type { LeftSidebarStateSnapshot } from 'src/stores/view/view-state-type';
 
 type SectionEditSession = {
     tempFilePath: string;
@@ -28,6 +29,7 @@ type SectionEditSession = {
     generatedCellFormat?: NodeEditorInitialPlacement['generatedCellFormat'];
     bodyAnchorLine: number | null;
     cursorKey: string;
+    leftSidebarState?: LeftSidebarStateSnapshot;
 };
 
 const sessionByTempFilePath = new Map<string, SectionEditSession>();
@@ -224,11 +226,13 @@ const switchBackToMandala = async (
     view: MandalaView,
     sourceFile: TFile,
     line: number,
+    leftSidebarState?: LeftSidebarStateSnapshot,
 ) => {
     setViewType(view.plugin, sourceFile.path, MANDALA_VIEW_TYPE);
+    const eState = leftSidebarState ? { line, leftSidebarState } : { line };
     await view.leaf.openFile(sourceFile, {
         active: true,
-        eState: { line },
+        eState,
     });
 };
 
@@ -402,7 +406,12 @@ const saveSectionAndReturn = async (view: MandalaView) => {
             session,
             replacement,
         );
-        await switchBackToMandala(view, sourceFile, lineForJump);
+        await switchBackToMandala(
+            view,
+            sourceFile,
+            lineForJump,
+            session.leftSidebarState,
+        );
         await cleanupSession(view, session.tempFilePath);
     } finally {
         isSavingSectionSession = false;
@@ -500,6 +509,15 @@ export const startSectionNativeEditorSession = async (
             initialPlacement.cursor,
             isDayPlanScene,
         );
+        const ui = view.viewStore?.getValue?.().ui;
+        const leftSidebarState: LeftSidebarStateSnapshot | undefined = ui
+            ? {
+                  leftSidebarMode: ui.leftSidebarMode,
+                  leftSidebarCardDisplay: ui.leftSidebarCardDisplay,
+                  leftSidebarPinnedSortMode: ui.leftSidebarPinnedSortMode,
+                  leftSidebarSearchKey: ui.leftSidebarSearchKey,
+              }
+            : undefined;
         await view.app.vault.adapter.write(
             `${tempPath}.session.json`,
             JSON.stringify(
@@ -527,6 +545,7 @@ export const startSectionNativeEditorSession = async (
             generatedCellFormat: initialPlacement.generatedCellFormat,
             bodyAnchorLine: nativeContent.bodyAnchorLine,
             cursorKey,
+            leftSidebarState,
         });
 
         if (view.file !== sourceFile) return;

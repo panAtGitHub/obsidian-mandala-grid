@@ -107,11 +107,18 @@ const createView = ({
     variant = 'default',
     editorReadyDelayMs,
     initialEditorContent = '',
+    leftSidebarState,
 }: {
     sectionContent: string;
     variant?: 'default' | 'day-plan';
     editorReadyDelayMs?: number | null;
     initialEditorContent?: string;
+    leftSidebarState?: {
+        leftSidebarMode: 'cards' | 'search';
+        leftSidebarCardDisplay: 'summary' | 'full';
+        leftSidebarPinnedSortMode: 'section' | 'color' | 'colored';
+        leftSidebarSearchKey: string;
+    };
 }) => {
     const markdownView = createMarkdownViewMock();
     const sourceFile = createTFileMock(`daily-${++viewSequence}.md`);
@@ -273,6 +280,9 @@ const createView = ({
             variant,
         }),
         flushPendingSaves: vi.fn(async () => {}),
+        viewStore: leftSidebarState
+            ? { getValue: () => ({ ui: leftSidebarState }) }
+            : undefined,
     };
     sourceLeaf.view = view;
 
@@ -652,6 +662,36 @@ describe('section-native-editor-session initial cursor placement', () => {
         expect(setViewTypeMock.mock.invocationCallOrder[0]).toBeLessThan(
             openFileMock.mock.invocationCallOrder[1],
         );
+    });
+
+    it('carries the left sidebar state back to the Mandala view', async () => {
+        const sectionContent = 'plain body';
+        getSectionContentBySection.mockReturnValue(sectionContent);
+        applySectionPatch.mockReturnValue({
+            markdown:
+                '<!--section: 1-->root\n<!--section: 1.1-->\npatched markdown',
+            lineForJump: 7,
+        });
+        const leftSidebarState = {
+            leftSidebarMode: 'search' as const,
+            leftSidebarCardDisplay: 'full' as const,
+            leftSidebarPinnedSortMode: 'colored' as const,
+            leftSidebarSearchKey: '⭕',
+        };
+        const { view, saveCallbacks, openFileMock } = createView({
+            sectionContent,
+            leftSidebarState,
+        });
+
+        await startSectionNativeEditorSession(view as never, 'node-1');
+        saveCallbacks[0]?.();
+
+        await vi.waitFor(() => {
+            expect(openFileMock).toHaveBeenLastCalledWith(expect.any(TFile), {
+                active: true,
+                eState: { line: 7, leftSidebarState },
+            });
+        });
     });
 
     it('reports a return failure and keeps the temporary session for retry', async () => {

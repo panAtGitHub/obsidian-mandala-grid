@@ -12,6 +12,7 @@
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import { focusContainer } from 'src/stores/view/subscriptions/effects/focus-container';
     import { shouldRequestGridFocusFromPointer } from 'src/view/helpers/should-request-grid-focus-from-pointer';
+    import { ShowLeftSidebarStore } from 'src/mandala-settings/state/derived/view-settings-store';
     import VerticalToolbar from 'src/ui/toolbar/vertical/vertical-toolbar.svelte';
     import Toolbar from 'src/ui/toolbar/main/toolbar.svelte';
     import ToolbarCenter from 'src/ui/toolbar/main/toolbar-center.svelte';
@@ -26,6 +27,7 @@
     } from 'src/mandala-scenes/shared/root-shell-state';
 
     const view = getView();
+    const showLeftSidebar = ShowLeftSidebarStore(view);
     const DEFAULT_THEME_SNAPSHOT: MandalaThemeSnapshot = {
         themeTone: 'light',
         themeUnderlayColor: '',
@@ -169,6 +171,7 @@
     class:mandala-root--week={committedSceneKey.variant === 'week-7x9'}
     class:is-editing-mobile={isMobilePopupEditing}
     class:is-mobile-layout={Platform.isMobile}
+    class:is-left-sidebar-open={Platform.isMobile && $showLeftSidebar}
     class:is-square-layout={Platform.isMobile && showDetailSidebar}
     class:is-desktop-square-layout={!Platform.isMobile && squareLayout}
     class:has-detail-sidebar={!Platform.isMobile && showDetailSidebar}
@@ -206,20 +209,40 @@
             </div>
         </div>
         <div class="mandala-body">
-            <LeftSidebar />
+            {#if !Platform.isMobile}
+                <LeftSidebar />
+            {/if}
             <div class="mandala-content-wrapper" bind:this={contentWrapperRef}>
-                <div
-                    class="mandala-scroll"
-                    bind:this={containerRef}
-                    tabindex="0"
-                    on:click={handleGridBackgroundClick}
-                >
-                    <SceneRuntimeHost
-                        {sceneKey}
-                        {projection}
-                        bind:committedSceneKey
-                    />
-                </div>
+                {#if Platform.isMobile}
+                    <div class="mandala-mobile-grid-area">
+                        <div
+                            class="mandala-scroll"
+                            bind:this={containerRef}
+                            tabindex="0"
+                            on:click={handleGridBackgroundClick}
+                        >
+                            <SceneRuntimeHost
+                                {sceneKey}
+                                {projection}
+                                bind:committedSceneKey
+                            />
+                        </div>
+                        <LeftSidebar />
+                    </div>
+                {:else}
+                    <div
+                        class="mandala-scroll"
+                        bind:this={containerRef}
+                        tabindex="0"
+                        on:click={handleGridBackgroundClick}
+                    >
+                        <SceneRuntimeHost
+                            {sceneKey}
+                            {projection}
+                            bind:committedSceneKey
+                        />
+                    </div>
+                {/if}
 
                 <MandalaDetailSidebar />
             </div>
@@ -293,6 +316,14 @@
         justify-self: end;
     }
 
+    .mandala-root.is-mobile-layout .mandala-topbar {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .mandala-root.is-mobile-layout.is-left-sidebar-open .mandala-topbar {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
     .mandala-scroll {
         flex: 1 1 auto;
         overflow-y: auto;
@@ -314,25 +345,22 @@
         overflow: hidden;
     }
 
-    .mandala-root.is-mobile-layout.is-portrait .mandala-body {
-        overflow: auto;
-    }
-
     .mandala-root.is-mobile-layout .mandala-body {
-        flex-direction: column;
-    }
-
-    .mandala-root.is-mobile-layout.is-portrait .mandala-content-wrapper {
-        flex: 0 0 auto;
-        overflow: visible;
+        flex-direction: row;
     }
 
     .mandala-root.is-mobile-layout .mandala-topbar__center {
-        justify-self: stretch;
-        justify-content: flex-start;
+        justify-self: center;
+        justify-content: center;
         overflow-x: auto;
         overflow-y: hidden;
         scrollbar-width: none;
+    }
+
+    .mandala-root.is-mobile-layout.is-left-sidebar-open
+        .mandala-topbar__center {
+        justify-self: end;
+        justify-content: flex-end;
     }
 
     .mandala-root.is-mobile-layout .mandala-topbar__center::-webkit-scrollbar {
@@ -348,6 +376,19 @@
         overflow: hidden;
     }
 
+    .mandala-mobile-grid-area {
+        position: relative;
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .mandala-root.is-mobile-layout.is-portrait .mandala-mobile-grid-area {
+        flex-direction: column;
+    }
+
     .is-desktop-square-layout:not(.has-detail-sidebar)
         .mandala-content-wrapper {
         justify-content: center;
@@ -360,16 +401,22 @@
         flex-direction: column;
     }
 
-    .is-square-layout .mandala-scroll {
+    .is-square-layout .mandala-mobile-grid-area {
         flex: 0 0 auto;
         width: var(--mandala-square-size);
         height: 100%;
-        padding: 12px;
     }
 
-    .is-square-layout.is-portrait .mandala-scroll {
+    .is-square-layout.is-portrait .mandala-mobile-grid-area {
         width: 100%;
         height: var(--mandala-square-size);
+        flex-basis: var(--mandala-square-size);
+    }
+
+    .mandala-root.is-mobile-layout .mandala-mobile-grid-area .mandala-scroll {
+        width: 100%;
+        height: 100%;
+        flex: 1 1 auto;
     }
 
     .is-portrait .mandala-content-wrapper {
