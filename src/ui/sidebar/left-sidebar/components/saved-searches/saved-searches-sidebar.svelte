@@ -340,7 +340,13 @@
             {/each}
         </div>
         <div class="saved-search-heading">
-            <span>{results.length} {tx('个格子')}</span>
+            <span
+                class="saved-search-result-count"
+                aria-label={`${results.length} ${tx('格子')}`}
+            >
+                <span class="saved-search-result-number">{results.length}</span>
+                <span class="saved-search-result-label">{tx('格子')}</span>
+            </span>
             <button
                 aria-label={tx('搜索操作')}
                 class="saved-search-menu"
@@ -513,7 +519,7 @@
         padding: 0;
         overflow-y: auto;
         overflow-x: hidden;
-        padding-bottom: 52px;
+        padding-bottom: 92px;
         -webkit-overflow-scrolling: touch;
     }
 
@@ -535,10 +541,36 @@
     }
 
     :global(.is-mobile) .saved-search-heading {
-        grid-row: 1;
-        min-height: 44px;
+        grid-column: 2;
+        grid-row: 1 / -1;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        width: var(--sidebar-tab-rail-width);
+        min-height: 0;
         box-sizing: border-box;
-        padding: 0 10px;
+        align-items: stretch;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    :global(.is-mobile) .saved-search-result-label {
+        display: block;
+        font-size: 11px;
+        line-height: 1;
+    }
+
+    :global(.is-mobile) .saved-search-result-count {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        box-sizing: border-box;
         border: 1px solid var(--background-modifier-border);
         border-radius: var(--radius-m);
         background: color-mix(
@@ -547,13 +579,17 @@
             transparent
         );
         box-shadow: var(--shadow-s);
+        gap: 2px;
+        line-height: 1;
+    }
+
+    :global(.is-mobile) .saved-search-result-number {
+        font-size: 14px;
+        font-weight: 600;
     }
 
     :global(.is-mobile) .saved-search-menu {
-        position: absolute;
-        right: 8px;
-        bottom: 8px;
-        z-index: 2;
+        position: static;
         display: inline-flex;
         width: var(--sidebar-tab-rail-width);
         height: 44px;
@@ -572,7 +608,7 @@
 
     :global(.is-mobile) .saved-search-list,
     :global(.is-mobile) .saved-search-empty:not(.saved-search-empty-state) {
-        grid-row: 2;
+        grid-row: 1 / -1;
         min-height: 0;
     }
 
