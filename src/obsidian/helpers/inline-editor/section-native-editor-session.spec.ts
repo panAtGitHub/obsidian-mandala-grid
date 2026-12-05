@@ -18,7 +18,6 @@ vi.mock('obsidian', () => {
     class MarkdownView {
         editor: {
             setCursor: ReturnType<typeof vi.fn>;
-            setSelection: ReturnType<typeof vi.fn>;
             scrollIntoView: ReturnType<typeof vi.fn>;
             focus: ReturnType<typeof vi.fn>;
             getCursor: ReturnType<typeof vi.fn>;
@@ -27,17 +26,12 @@ vi.mock('obsidian', () => {
             getLine: ReturnType<typeof vi.fn>;
         };
         containerEl: {
-            classList: {
-                add: ReturnType<typeof vi.fn>;
-                remove: ReturnType<typeof vi.fn>;
-            };
             querySelector: ReturnType<typeof vi.fn>;
         };
 
         constructor() {
             this.editor = {
                 setCursor: vi.fn(),
-                setSelection: vi.fn(),
                 scrollIntoView: vi.fn(),
                 focus: vi.fn(),
                 getCursor: vi.fn(),
@@ -46,10 +40,6 @@ vi.mock('obsidian', () => {
                 getLine: vi.fn(),
             };
             this.containerEl = {
-                classList: {
-                    add: vi.fn(),
-                    remove: vi.fn(),
-                },
                 querySelector: vi.fn(() => null),
             };
         }
@@ -170,14 +160,6 @@ const createView = ({
         }
         editorCursor = cursor;
     });
-    const setSelectionMock = vi.fn(
-        (
-            anchor: { line: number; ch: number },
-            head: { line: number; ch: number } = anchor,
-        ) => {
-            editorCursor = head;
-        },
-    );
     const focusMock = vi.fn();
     const modifyMock = vi.fn(async (_file: TFile, _data: string) => {});
     let sourceLeaf: {
@@ -209,7 +191,6 @@ const createView = ({
     const setActiveLeafMock = vi.fn();
     const getLeafMock = vi.fn();
     markdownView.editor.setCursor = setCursorMock;
-    markdownView.editor.setSelection = setSelectionMock;
     markdownView.editor.focus = focusMock;
     markdownView.editor.getCursor = vi.fn(() => editorCursor);
     markdownView.editor.getValue = vi.fn(() => editorValue);
@@ -310,7 +291,6 @@ const createView = ({
         createFileMock,
         sourceFile,
         setCursorMock,
-        setSelectionMock,
         focusMock,
         setEditorValue: (value: string) => {
             editorValue = value;
@@ -363,25 +343,6 @@ describe('section-native-editor-session initial cursor placement', () => {
         expect(setCursorMock).toHaveBeenCalledTimes(1);
         expect(setCursorMock).toHaveBeenCalledWith({ line: 1, ch: 0 });
         expect(focusMock).toHaveBeenCalledTimes(1);
-    });
-
-    it('collapses the native selection at the resolved cursor position', async () => {
-        const sectionContent = '### 09-12\n正文';
-        getSectionContentBySection.mockReturnValue(sectionContent);
-        const { view, setSelectionMock, focusMock } = createView({
-            sectionContent,
-            variant: 'day-plan',
-        });
-
-        await startSectionNativeEditorSession(view as never, 'node-1');
-
-        expect(setSelectionMock).toHaveBeenCalledWith(
-            { line: 1, ch: 2 },
-            { line: 1, ch: 2 },
-        );
-        expect(focusMock.mock.invocationCallOrder[0]).toBeLessThan(
-            setSelectionMock.mock.invocationCallOrder[0],
-        );
     });
 
     it('waits even when stale editor text has a valid target position', async () => {
@@ -506,9 +467,9 @@ describe('section-native-editor-session initial cursor placement', () => {
     });
 
     it('hands native editor focus over once after opening in source mode', async () => {
-        const sectionContent = '### 习惯打卡';
+        const sectionContent = '### 14-18 沟通琐事\n- 好';
         getSectionContentBySection.mockReturnValue(sectionContent);
-        const { focusMock, openFileMock, view } = createView({
+        const { focusMock, openFileMock, setCursorMock, view } = createView({
             sectionContent,
             variant: 'day-plan',
         });
@@ -518,9 +479,10 @@ describe('section-native-editor-session initial cursor placement', () => {
         expect(openFileMock).toHaveBeenCalledWith(expect.any(TFile), {
             active: true,
             state: { mode: 'source', source: true },
-            eState: { line: 1 },
         });
         expect(focusMock).toHaveBeenCalledTimes(1);
+        expect(setCursorMock).toHaveBeenCalledTimes(1);
+        expect(setCursorMock).toHaveBeenCalledWith({ line: 1, ch: 3 });
         expect(openFileMock.mock.invocationCallOrder[0]).toBeLessThan(
             focusMock.mock.invocationCallOrder[0],
         );

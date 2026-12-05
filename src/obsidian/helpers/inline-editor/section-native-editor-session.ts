@@ -30,7 +30,6 @@ type SectionEditSession = {
     bodyAnchorLine: number | null;
     cursorKey: string;
     leftSidebarState?: LeftSidebarStateSnapshot;
-    nativeEditorContainerEl?: HTMLElement;
 };
 
 const sessionByTempFilePath = new Map<string, SectionEditSession>();
@@ -43,7 +42,6 @@ let sectionSessionMaintenancePromise: Promise<void> | null = null;
 
 const ACTION_SAVE_ID = 'mandala-section-edit-save';
 const SESSION_FOLDER = 'Mandala Grid Section Edit Sessions';
-const NATIVE_EDITOR_CLASS = 'mandala-section-native-editor';
 const EMPTY_BODY_ANCHOR = '\u200b';
 const EDITOR_READY_TIMEOUT_MS = 1000;
 const EDITOR_READY_POLL_MS = 20;
@@ -221,7 +219,6 @@ const setCursorInEditor = (
 ) => {
     markdownView.editor.focus();
     markdownView.editor.setCursor(target);
-    markdownView.editor.setSelection(target, target);
     markdownView.editor.scrollIntoView({ from: target, to: target }, true);
 };
 
@@ -240,8 +237,6 @@ const switchBackToMandala = async (
 };
 
 const cleanupSession = async (view: MandalaView, tempFilePath: string) => {
-    const session = sessionByTempFilePath.get(tempFilePath);
-    session?.nativeEditorContainerEl?.classList.remove(NATIVE_EDITOR_CLASS);
     await deleteSectionSessionTempFile(view, tempFilePath);
     try {
         await view.app.vault.adapter.remove(`${tempFilePath}.session.json`);
@@ -561,18 +556,12 @@ export const startSectionNativeEditorSession = async (
                 mode: 'source',
                 source: true,
             },
-            eState: {
-                line: initialPlacement.cursor.line,
-            },
         });
         const markdownView = getMarkdownView(view);
         if (!markdownView) return;
         if (markdownView.getMode() === 'preview') {
             await markdownView.setState({ mode: 'source' }, { history: false });
         }
-        markdownView.containerEl.classList.add(NATIVE_EDITOR_CLASS);
-        const session = sessionByTempFilePath.get(tempPath);
-        if (session) session.nativeEditorContainerEl = markdownView.containerEl;
         addSectionEditorActions(view, markdownView);
         const ready = await waitForEditorTargetReady(
             view,

@@ -70,12 +70,6 @@
     --file-margins: 0;
 }
 
-/* The native section editor uses the caret, not a full active-line highlight. */
-.mandala-section-native-editor .cm-activeLine,
-.mandala-section-native-editor .cm-activeLineGutter {
-    background-color: transparent !important;
-}
-
 /* 移动端全屏模式下的编辑器特殊调整 */
 :global(.is-mobile) .is-floating-mobile .mandala-inline-editor {
     height: 100%;
