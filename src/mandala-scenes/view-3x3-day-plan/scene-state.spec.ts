@@ -61,6 +61,7 @@ describe('view-3x3-day-plan/scene-state', () => {
             '280',
             '280',
             '2026-10-07',
+            true,
         );
         expect(
             mocks.ensureChildrenForSection.mock.invocationCallOrder[0],
@@ -113,7 +114,7 @@ describe('view-3x3-day-plan/scene-state', () => {
         });
     });
 
-    it('skips preparation for a complete lazy annual day', () => {
+    it('checks only the center title for a complete lazy annual day', () => {
         const view = {
             getEffectiveMandalaSettings: () => ({
                 view: { subgridMaxDepth: 2 },
@@ -141,7 +142,13 @@ describe('view-3x3-day-plan/scene-state', () => {
         });
 
         expect(mocks.ensureChildrenForSection).not.toHaveBeenCalled();
-        expect(mocks.applyDayPlanToCore).not.toHaveBeenCalled();
+        expect(mocks.applyDayPlanToCore).toHaveBeenCalledWith(
+            view,
+            '280',
+            '280',
+            '2026-10-07',
+            false,
+        );
     });
 
     it('delegates the today target section lookup to navigation state', () => {

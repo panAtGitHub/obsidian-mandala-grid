@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     MandalaSourceRuntime,
     StaleSourceRevisionError,
     projectWorkingSetDocumentState,
 } from 'src/mandala-document/runtime/source-document-runtime';
+import * as sectionParser from 'src/mandala-document/engine/parse-sections';
 import { buildMandalaDocumentV2 } from 'src/mandala-document/engine/build-state';
 import { defaultDocumentState } from 'src/mandala-document/state/default-document-state';
 import { buildSectionIndex } from 'src/mandala-document/runtime/section-index';
@@ -88,17 +89,30 @@ describe('MandalaSourceRuntime', () => {
         expect(runtime.builtIndex).toBeNull();
         expect(runtime.hasCompleteDayPlanDay('3')).toBe(true);
         expect(runtime.builtIndex).toBeNull();
+        const parse = vi.spyOn(sectionParser, 'parseSections');
+        try {
+            runtime.replaceSourceFromExternal(
+                source.replace('<!--section: 3-->', '<!--section: 3-->edited'),
+            );
+            expect(parse).not.toHaveBeenCalled();
+            expect(runtime.getContent('3')).toBe('edited');
+            expect(parse).toHaveBeenCalledOnce();
+            expect(runtime.builtIndex).toBeNull();
+        } finally {
+            parse.mockRestore();
+        }
     });
 
     it('resolves a lazy day-plan line without building the full index', () => {
         const runtime = new MandalaSourceRuntime(
-            '<!--section: 1-->one\nbody\n<!--section: 1.1-->slot',
+            '<!--section: 1\r\n-->one\nbody\n<!--section: 1.1-->slot',
             0,
             1,
         );
 
         expect(runtime.getSectionIdAtLine(0)).toBe('1');
-        expect(runtime.getSectionIdAtLine(2)).toBe('1.1');
+        expect(runtime.getSectionIdAtLine(2)).toBe('1');
+        expect(runtime.getSectionIdAtLine(3)).toBe('1.1');
         expect(runtime.builtIndex).toBeNull();
     });
 

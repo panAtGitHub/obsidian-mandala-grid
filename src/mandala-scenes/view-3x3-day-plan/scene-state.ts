@@ -48,8 +48,6 @@ export const syncThreeByThreeDayPlanSceneState = ({
         allowSubgridExpansion: true,
     });
 
-    // A year plan initially stores most days as centers only. Prepare the
-    // visible day's slots even when the indexed preview is still sparse.
     if (
         dayPlan?.enabled &&
         mode === '3x3' &&
@@ -60,17 +58,21 @@ export const syncThreeByThreeDayPlanSceneState = ({
         const date = dateFromDayOfYear(dayPlan.year, Number(subgridTheme));
         if (date.startsWith(`${dayPlan.year}-`)) {
             const completeDay =
-                sectionLookup?.hasCompleteDayPlanDay?.(subgridTheme);
-            if (completeDay !== true) {
-                const hasSlots = Array.from({ length: 8 }, (_, index) => {
+                sectionLookup?.hasCompleteDayPlanDay?.(subgridTheme) ||
+                Array.from({ length: 8 }, (_, index) => {
                     const section = `${subgridTheme}.${index + 1}`;
                     return (
                         sectionToNodeId[section] || sectionLookup?.has(section)
                     );
                 }).every(Boolean);
-                if (!hasSlots) ensureChildrenForSection(view, subgridTheme);
-                applyDayPlanToCore(view, subgridTheme, subgridTheme, date);
-            }
+            if (!completeDay) ensureChildrenForSection(view, subgridTheme);
+            applyDayPlanToCore(
+                view,
+                subgridTheme,
+                subgridTheme,
+                date,
+                !completeDay,
+            );
         }
     }
 

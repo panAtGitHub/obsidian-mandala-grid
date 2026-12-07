@@ -57,14 +57,17 @@ export const jumpCoreTheme = (
                 payload: { theme: nextCore },
             });
         }
+        const lookup = view.getSectionLookup?.();
+        const completeNextDay =
+            lookup?.hasCompleteDayPlanDay?.(nextCore) ||
+            lookup?.hasAllDirectSlots?.(nextCore);
         if (
-            view.getSectionLookup?.().hasCompleteDayPlanDay?.(nextCore) !==
-                true &&
             !applyDayPlanToCore(
                 view,
                 core,
                 nextCore,
                 dayPlanResolution.nextDate ?? undefined,
+                !completeNextDay,
             )
         )
             return;

@@ -15,7 +15,6 @@ type PendingSave =
 export type PreparedSectionSave = {
     before: string;
     after: string;
-    dayPlanDays?: number;
 };
 
 type PersistSnapshotQueueOptions = {
@@ -90,10 +89,6 @@ export class PersistSnapshotQueue {
                     ? {
                           before: last.prepared.before,
                           after: prepared.after,
-                          dayPlanDays:
-                              last.prepared.dayPlanDays === prepared.dayPlanDays
-                                  ? last.prepared.dayPlanDays
-                                  : undefined,
                       }
                     : undefined;
             for (const edit of edits) {

@@ -94,21 +94,23 @@ export const enterThreeByThreeSubgrid = (view: MandalaView, nodeId: string) => {
                 type: 'document/mandala/ensure-core-theme',
                 payload: { theme: nextTheme },
             });
-        const completeNextDay = view
-            .getSectionLookup?.()
-            .hasCompleteDayPlanDay?.(nextTheme);
-        if (completeNextDay !== true) {
+        const lookup = view.getSectionLookup?.();
+        const completeNextDay =
+            lookup?.hasCompleteDayPlanDay?.(nextTheme) ||
+            lookup?.hasAllDirectSlots?.(nextTheme);
+        if (!completeNextDay) {
             ensureChildrenForSection(view, nextTheme);
-            if (
-                !applyDayPlanToCore(
-                    view,
-                    currentTheme,
-                    nextTheme,
-                    dayPlanResolution.nextDate ?? undefined,
-                )
-            )
-                return;
         }
+        if (
+            !applyDayPlanToCore(
+                view,
+                currentTheme,
+                nextTheme,
+                dayPlanResolution.nextDate ?? undefined,
+                !completeNextDay,
+            )
+        )
+            return;
 
         const nextNodeId =
             view.documentStore.getValue().sections.section_id[nextTheme];

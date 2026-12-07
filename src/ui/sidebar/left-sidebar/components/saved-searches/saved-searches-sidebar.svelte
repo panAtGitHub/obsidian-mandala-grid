@@ -10,7 +10,6 @@
         navigateToSearchResult,
         previewSearchResult,
     } from 'src/mandala-interaction/helpers/search-utils';
-    import { compareSectionIds } from 'src/mandala-display/palette/section-colors';
     import { tx } from 'src/lang/translate';
     import { ActivePinnedCardStore } from 'src/stores/ui/derived/pinned-cards-sidebar';
     import { setActiveSidebarNode } from 'src/stores/view/subscriptions/actions/set-active-sidebar-node';
@@ -102,18 +101,7 @@
                 .searchSaved(selectedSearch.query, selectedSearch.match)
                 .values(),
         );
-        if (!view.canUseDayPlanPlainHeadingPreview()) {
-            next.sort((a, b) => {
-                const order = compareSectionIds(
-                    a.item.sectionId,
-                    b.item.sectionId,
-                );
-                return selectedSearch?.sort === 'desc' ? -order : order;
-            });
-        } else if (selectedSearch.sort === 'desc') {
-            next.reverse();
-        }
-        return next;
+        return selectedSearch.sort === 'desc' ? next.reverse() : next;
     })();
     $: sidebarResults = results.map((result) => {
         const section = result.item.sectionId;

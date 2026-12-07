@@ -34,7 +34,11 @@
     } from 'src/mandala-settings/state/derived/view-settings-store';
     import { getView } from 'src/mandala-scenes/shared/shell/context';
     import Button from 'src/shared/ui/button.svelte';
-    import { resolveNx9Context } from 'src/mandala-scenes/view-nx9/context';
+    import {
+        resolveNx9Context,
+        resolveNx9PageContext,
+        resolveNx9StructureContext,
+    } from 'src/mandala-scenes/view-nx9/context';
     import {
         getMandalaActiveCellNx9,
         getMandalaActiveCellWeek7x9,
@@ -101,21 +105,35 @@
     $: dayPlan = parseDayPlanFrontmatter($documentState.file.frontmatter);
     $: activeSection =
         $documentState.sections.id_section[$activeNodeId] ?? null;
-    $: nx9Context =
-        $mode === 'nx9' && sceneKey.variant !== 'week-7x9'
-            ? resolveNx9Context({
-                  sectionIdMap: $documentState.sections.section_id,
-                  documentContent: $documentState.document.content,
+    $: annualDayCount = dayPlan ? daysInYear(dayPlan.year) : undefined;
+    $: showNx9Pagination = $mode === 'nx9' && sceneKey.variant !== 'week-7x9';
+    $: annualNx9Structure =
+        showNx9Pagination && annualDayCount
+            ? resolveNx9StructureContext({
+                  sectionIdMap: {},
+                  documentContent: {},
                   rowsPerPage: $nx9RowsPerPage,
-                  activeSection,
-                  activeCell: $activeCellNx9,
-                  coreSectionMax:
-                      view.getEffectiveMandalaSettings().view.coreSectionMax,
-                  dayPlanDays: dayPlan?.year
-                      ? daysInYear(dayPlan.year)
-                      : undefined,
+                  activeSection: null,
+                  dayPlanDays: annualDayCount,
               })
             : null;
+    $: nx9Context = annualNx9Structure
+        ? resolveNx9PageContext({
+              structureContext: annualNx9Structure,
+              activeSection,
+              activeCell: $activeCellNx9,
+          })
+        : showNx9Pagination
+          ? resolveNx9Context({
+                sectionIdMap: $documentState.sections.section_id,
+                documentContent: $documentState.document.content,
+                rowsPerPage: $nx9RowsPerPage,
+                activeSection,
+                activeCell: $activeCellNx9,
+                coreSectionMax:
+                    view.getEffectiveMandalaSettings().view.coreSectionMax,
+            })
+          : null;
     $: currentWeekLabel =
         $weekAnchorDate && sceneKey.variant === 'week-7x9'
             ? tx(

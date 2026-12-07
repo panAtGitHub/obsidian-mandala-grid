@@ -203,10 +203,11 @@ describe('nx9-context-runtime', () => {
         const second = runtime.resolveStructureContext({
             documentSnapshot: {
                 ...documentSnapshot,
+                sectionIdMap: { '365': 'last-day' },
                 contentRevision: documentSnapshot.contentRevision + 1,
             },
             rowsPerPage: 5,
-            activeSection: '1',
+            activeSection: '365',
             dayPlanDays: 365,
         });
 

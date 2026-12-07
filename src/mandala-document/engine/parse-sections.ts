@@ -3,8 +3,9 @@ import {
     ParsedMandalaSections,
 } from 'src/mandala-document/engine/types';
 
-export const SECTION_MARKER_RE =
-    /<!--\s*section:\s*([0-9]+(?:\.[0-9]+)*)\s*-->/g;
+export const sectionMarkerPattern = (idPattern: string) =>
+    new RegExp(`<!--\\s*section:\\s*(${idPattern})\\s*-->`, 'g');
+export const SECTION_MARKER_RE = sectionMarkerPattern('[0-9]+(?:\\.[0-9]+)*');
 const encoder = new TextEncoder();
 
 export const normalizeSectionContent = (raw: string) => {

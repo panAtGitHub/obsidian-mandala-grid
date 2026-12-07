@@ -241,6 +241,71 @@ describe('view working-set transitions', () => {
         expect(dispatch).not.toHaveBeenCalled();
     });
 
+    it('reuses the confirmed annual desktop edit without rebuilding the source index', async () => {
+        const file = Object.assign(new TFile(), { path: 'plan.md' });
+        const frontmatter =
+            '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n';
+        const source = createSyntheticMandalaSource({
+            rootCount: 365,
+            childRootCount: 365,
+            childrenPerRoot: 8,
+        });
+        const runtime = new MandalaSourceRuntime(source, 0, 365);
+        const nodeId = runtime.getNodeId('1.1')!;
+        const state = projectWorkingSetDocumentState(
+            defaultDocumentState(),
+            runtime,
+            runtime.materializeThreeByThree('1'),
+            frontmatter,
+        );
+        let disk = frontmatter + source;
+        const process = vi.fn(
+            async (_file: TFile, transform: (data: string) => string) =>
+                (disk = transform(disk)),
+        );
+        Object.assign(TextFileView.prototype, {
+            app: {
+                scope: {},
+                vault: { getAbstractFileByPath: () => file, process },
+            },
+        });
+        const view = new MandalaView(new WorkspaceLeaf(), {
+            settings: { getValue: DEFAULT_SETTINGS },
+        } as never);
+        const dispatch = vi.fn(() => {
+            state.document.content[nodeId].content = 'saved';
+            view.saveDocument({
+                mode: 'content-only',
+                changedSections: ['1.1'],
+                alreadyPersisted: true,
+            });
+        });
+        Object.assign(view, {
+            file,
+            data: disk,
+            sourceRuntime: runtime,
+            documentStore: { getValue: () => state, dispatch },
+        });
+        const patch = vi.spyOn(sectionPatches, 'patchSectionContents');
+        try {
+            view.editSession.startSession(
+                nodeId,
+                false,
+                state.document.content[nodeId].content,
+            );
+            view.editSession.updateBuffer('saved');
+            await expect(view.editSession.requestSave()).resolves.toBe(true);
+            expect(process).toHaveBeenCalledOnce();
+            expect(patch).toHaveBeenCalledOnce();
+            expect(view.getViewData()).toBe(disk);
+            expect(runtime.getContent('1.1')).toBe('saved');
+            expect(runtime.getContent('2.1')).toContain('2.1');
+            expect(runtime.builtIndex).toBeNull();
+        } finally {
+            patch.mockRestore();
+        }
+    });
+
     it('writes a recovery copy when persisting a pending snapshot fails', async () => {
         const file = new TFile();
         const write = vi.fn(async (_path: string, _content: string) => {});

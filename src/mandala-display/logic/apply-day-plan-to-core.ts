@@ -20,15 +20,13 @@ const getFirstNonEmptyLine = (content: string) => {
 
 const isHeadingLine = (line: string) => /^#{1,6}\s+/.test(line);
 
-const getDateHeadingSettings = (view: MandalaView) =>
-    // File-level YAML overrides plugin defaults when present.
-    getDayPlanDateHeadingSettings({
-        format: view.getEffectiveMandalaSettings().general
-            .dayPlanDateHeadingFormat,
-        customTemplate:
-            view.getEffectiveMandalaSettings().general
-                .dayPlanDateHeadingCustomTemplate,
+const getDateHeadingSettings = (view: MandalaView) => {
+    const settings = view.getEffectiveMandalaSettings().general;
+    return getDayPlanDateHeadingSettings({
+        format: settings.dayPlanDateHeadingFormat,
+        customTemplate: settings.dayPlanDateHeadingCustomTemplate,
     });
+};
 
 export const shouldApplyDayPlanSlotTemplate = (content: string) => {
     const firstLine = getFirstNonEmptyLine(content);
@@ -46,10 +44,7 @@ const getDayPlanConfig = (frontmatter: string) => {
     if (config) {
         return {
             valid: true,
-            slots: Array.from(
-                { length: 8 },
-                (_, index) => config.slots[String(index + 1)] ?? '',
-            ),
+            slots: config.slots,
             year: config.year,
         } as const;
     }
@@ -128,6 +123,7 @@ export const applyDayPlanToCore = (
     currentCore: string,
     nextCore: string,
     nextDateOverride?: string,
+    applySlotTitles = true,
 ) => {
     const config = getDayPlanConfig(
         view.documentStore.getValue().file.frontmatter,
@@ -160,30 +156,31 @@ export const applyDayPlanToCore = (
         docState.document.content[nextCoreNodeId]?.content ?? '';
     const updates: Array<{ nodeId: string; content: string }> = [];
     const dateHeadingSettings = getDateHeadingSettings(view);
-    if (
-        getFirstNonEmptyLine(nextCoreContent) !==
-        buildCenterDateHeading(nextDate, dateHeadingSettings)
-    ) {
+    const dateHeading = buildCenterDateHeading(nextDate, dateHeadingSettings);
+    const firstLine = getFirstNonEmptyLine(nextCoreContent);
+    if (firstLine !== dateHeading) {
         updates.push({
             nodeId: nextCoreNodeId,
-            content: upsertCenterDateHeading(
-                nextCoreContent,
-                nextDate,
-                dateHeadingSettings,
-            ),
+            content: /^##\s+.*\b\d{4}-\d{2}-\d{2}\b/.test(firstLine)
+                ? upsertCenterDateHeading(
+                      nextCoreContent,
+                      nextDate,
+                      dateHeadingSettings,
+                  )
+                : firstLine
+                  ? `${dateHeading}\n${nextCoreContent}`
+                  : dateHeading,
         });
     }
 
-    const refreshed = view.documentStore.getValue();
-    for (let i = 1; i <= 8; i += 1) {
-        const slotTitle = config.slots[i - 1];
+    for (let i = 1; applySlotTitles && i <= 8; i += 1) {
+        const slotTitle = config.slots[String(i)];
         if (!slotTitle) continue;
 
         const section = `${nextCore}.${i}`;
-        const nodeId = refreshed.sections.section_id[section];
+        const nodeId = docState.sections.section_id[section];
         if (!nodeId) continue;
-        const currentContent =
-            refreshed.document.content[nodeId]?.content ?? '';
+        const currentContent = docState.document.content[nodeId]?.content ?? '';
         if (!shouldApplyDayPlanSlotTemplate(currentContent)) continue;
         const nextContent = upsertSlotHeading(currentContent, slotTitle);
         if (nextContent === currentContent) continue;

@@ -109,18 +109,39 @@ describe('patchSectionContents', () => {
         ).toThrow();
     });
 
-    it('does not use the annual fast path for an incomplete day', () => {
+    it('falls back to the structural index for an incomplete day', () => {
         const runtimeSource = [
             '<!--section: 1-->1',
             '<!--section: 1.1-->1.1',
         ].join('\n');
 
-        expect(() =>
+        expect(
             patchSectionContents(
                 runtimeSource,
                 [{ sectionId: '1', before: '1', after: 'updated' }],
                 { dayPlanDays: 1 },
             ),
-        ).toThrow('九格不完整');
+        ).toBe(runtimeSource.replace('1-->1', '1-->\nupdated'));
+    });
+
+    it('rejects a spaced duplicate of an annual marker outside its day', () => {
+        const day = (id: number) =>
+            [
+                `<!--section: ${id}-->root`,
+                ...Array.from(
+                    { length: 8 },
+                    (_, slot) => `<!--section: ${id}.${slot + 1}-->original`,
+                ),
+            ].join('\n');
+        const source = [day(1), day(2), '<!-- section: 1.1 -->duplicate'].join(
+            '\n',
+        );
+        expect(() =>
+            patchSectionContents(
+                source,
+                [{ sectionId: '1.1', before: 'original', after: 'updated' }],
+                { dayPlanDays: 2 },
+            ),
+        ).toThrow('无法安全识别');
     });
 });

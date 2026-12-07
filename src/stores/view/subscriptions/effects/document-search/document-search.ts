@@ -6,6 +6,8 @@ import { DocumentState } from 'src/mandala-document/state/document-state-type';
 import type { SectionContentEdit } from 'src/mandala-document/runtime/patch-section-contents';
 import type { SavedSearchMatch } from 'src/mandala-settings/state/settings-type';
 import { compareSectionIds } from 'src/mandala-document/engine/section-utils';
+import { MandalaSourceRuntime } from 'src/mandala-document/runtime/source-document-runtime';
+import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 
 type SearchItem = { sectionId: string; nodeId: string; content: string };
 type CachedSearch = {
@@ -70,16 +72,18 @@ export class DocumentSearch {
     private buildCollectionFromDocument = (
         documentState: DocumentState,
         collection: Map<string, SearchItem>,
+        source?: MandalaSourceRuntime,
     ) => {
         collection.clear();
-        const lookup = this.view.getSectionLookup?.();
+        const lookup = source ?? this.view.getSectionLookup?.();
         const sectionIds =
+            source?.getSectionIds() ??
             this.view.getSourceSectionIds?.() ??
             Object.keys(documentState.sections.section_id);
         for (const sectionId of sectionIds) {
             const nodeId =
-                lookup?.getNodeId(sectionId) ??
-                documentState.sections.section_id[sectionId];
+                documentState.sections.section_id[sectionId] ??
+                lookup?.getNodeId(sectionId);
             if (!nodeId) continue;
             const content =
                 lookup?.getContent(sectionId) ??
@@ -124,9 +128,15 @@ export class DocumentSearch {
     private ensureCommittedCollection = () => {
         const documentState = this.view.documentStore.getValue();
         if (!this.committedCollectionInitialized) {
+            const markdown = this.view.getCommittedDayPlanMarkdown?.();
             this.buildCollectionFromDocument(
                 documentState,
                 this.committedCollection,
+                markdown === undefined
+                    ? undefined
+                    : new MandalaSourceRuntime(
+                          extractFrontmatter(markdown).body,
+                      ),
             );
             this.committedCollectionInitialized = true;
         }
@@ -181,6 +191,10 @@ export class DocumentSearch {
     };
 
     private updateFuseCollection = () => {
+        if (this.view.getCurrentDayPlanDays?.()) {
+            this.resetIndex();
+            return;
+        }
         const collection = [...this.collection.values()];
         for (const fuse of this.fuses.values()) fuse.setCollection(collection);
     };
@@ -209,27 +223,28 @@ export class DocumentSearch {
 
     private updateCachedSection = (
         sectionId: string,
-        nextItem?: SearchItem | null,
+        item: SearchItem | null,
     ) => {
-        const item =
-            nextItem === undefined
-                ? this.committedCollection.get(sectionId)
-                : nextItem;
         for (const cached of this.cachedSearches.values()) {
-            const wasPresent = cached.results.has(sectionId);
             const result = item
                 ? cached.fuzzySearch
                     ? this.getFuzzyResult(item, cached.query)
                     : this.getLiteralResult(item, cached.query)
                 : null;
-            if (result) cached.results.set(sectionId, result);
-            else cached.results.delete(sectionId);
-            if (Boolean(result) !== wasPresent) {
-                cached.results = new Map(
-                    [...cached.results.entries()].sort((left, right) =>
-                        compareSectionIds(left[0], right[0]),
-                    ),
+            if (!result) {
+                cached.results.delete(sectionId);
+            } else if (cached.results.has(sectionId)) {
+                cached.results.set(sectionId, result);
+            } else {
+                const entries = [...cached.results];
+                const index = entries.findIndex(
+                    ([id]) => compareSectionIds(sectionId, id) < 0,
                 );
+                entries.splice(index < 0 ? entries.length : index, 0, [
+                    sectionId,
+                    result,
+                ]);
+                cached.results = new Map(entries);
             }
         }
     };
@@ -293,13 +308,19 @@ export class DocumentSearch {
     };
 
     applyCommittedEdits = (edits: SectionContentEdit[]) => {
-        if (edits.length === 0) return;
+        if (
+            edits.length === 0 ||
+            (!this.collectionInitialized &&
+                !this.committedCollectionInitialized &&
+                this.cachedSearches.size === 0)
+        )
+            return;
         const documentState = this.view.documentStore.getValue();
         const updatedItems = new Map<string, SearchItem | null>();
         for (const edit of edits) {
             const nodeId =
-                this.view.getSectionLookup?.().getNodeId(edit.sectionId) ??
-                documentState.sections.section_id[edit.sectionId];
+                documentState.sections.section_id[edit.sectionId] ??
+                this.view.getSectionLookup?.().getNodeId(edit.sectionId);
             if (!nodeId || edit.after.length === 0) {
                 this.collection.delete(edit.sectionId);
                 this.committedCollection.delete(edit.sectionId);
@@ -321,9 +342,15 @@ export class DocumentSearch {
         }
         if (this.collectionInitialized) this.updateFuseCollection();
         if (this.committedCollectionInitialized) {
-            const committedCollection = [...this.committedCollection.values()];
-            for (const fuse of this.committedFuses.values())
-                fuse.setCollection(committedCollection);
+            if (this.view.getCurrentDayPlanDays?.()) {
+                this.committedFuses.clear();
+            } else if (this.committedFuses.size > 0) {
+                const committedCollection = [
+                    ...this.committedCollection.values(),
+                ];
+                for (const fuse of this.committedFuses.values())
+                    fuse.setCollection(committedCollection);
+            }
         }
         if (
             this.committedCollectionInitialized ||
@@ -388,7 +415,10 @@ export class DocumentSearch {
                 if (result) map.set(item.sectionId, result);
             }
         }
-        this.cachedSearches.set(key, { query, fuzzySearch, results: map });
-        return map;
+        const results = new Map(
+            [...map].sort(([left], [right]) => compareSectionIds(left, right)),
+        );
+        this.cachedSearches.set(key, { query, fuzzySearch, results });
+        return results;
     };
 }

@@ -339,13 +339,30 @@ export class MandalaView extends TextFileView {
                         this.app.vault.getAbstractFileByPath(file.path) !== file
                     )
                         throw new Error('目标文件已移动或不存在');
-                    await persistence.persistSectionEdits(file.path, [
-                        {
-                            sectionId,
-                            before: payload.previousContent,
-                            after: payload.content,
-                        },
-                    ]);
+                    const base = this.data;
+                    const dayPlan = this.getCurrentDayPlanDays();
+                    const committed = await persistence.persistSectionEdits(
+                        file.path,
+                        [
+                            {
+                                sectionId,
+                                before: payload.previousContent,
+                                after: payload.content,
+                            },
+                        ],
+                    );
+                    if (
+                        dayPlan &&
+                        this.documentStore === store &&
+                        this.file === file &&
+                        this.data === base
+                    ) {
+                        if (base === committed.before) {
+                            this.syncSourceData(committed.after);
+                        } else {
+                            this.setViewData(committed.after);
+                        }
+                    }
                 } catch (error) {
                     new Notice(
                         `格子保存失败：${error instanceof Error ? error.message : String(error)}`,
@@ -698,13 +715,14 @@ export class MandalaView extends TextFileView {
             [themes[1], comparison.rightDate],
         ]);
         for (const [theme, date] of datesByTheme) {
-            if (this.getSectionLookup().hasCompleteDayPlanDay?.(theme)) {
-                continue;
-            }
-            if (!this.getSectionLookup().hasAllDirectSlots(theme)) {
+            const lookup = this.getSectionLookup();
+            const completeDay =
+                lookup.hasCompleteDayPlanDay?.(theme) ||
+                lookup.hasAllDirectSlots(theme);
+            if (!completeDay) {
                 ensureChildrenForSection(this, theme);
             }
-            applyDayPlanToCore(this, theme, theme, date);
+            applyDayPlanToCore(this, theme, theme, date, !completeDay);
         }
         return true;
     }
@@ -824,6 +842,12 @@ export class MandalaView extends TextFileView {
             this.sourceRuntime?.index.canonicalOrderedIds ??
             Object.keys(this.documentStore.getValue().sections.section_id)
         );
+    }
+
+    getCommittedDayPlanMarkdown() {
+        const path = this.getCurrentFilePath();
+        if (path && this.getCurrentDayPlanDays())
+            return this.persistence.getDiskSource(path);
     }
 
     getContentForNode(nodeId: string) {
@@ -1887,6 +1911,12 @@ export class MandalaView extends TextFileView {
                         throw new Error('未找到待保存的 section');
                     return { sectionId, before, after };
                 });
+                if (
+                    dayPlanDays &&
+                    options.alreadyPersisted &&
+                    sectionEdits.every(({ before, after }) => before === after)
+                )
+                    return;
                 let changedSectionCount = sectionEdits.length;
                 let sourceSize = currentBody.length;
                 let bytesDelta = 0;
@@ -2000,24 +2030,7 @@ export class MandalaView extends TextFileView {
                 throw new Error(lang.error_save_empty_data);
             }
             const previousData = this.data;
-            this.data = data;
-            const parsed = extractFrontmatter(data);
-            if (
-                this.sourceRuntime &&
-                this.sourceRuntime.source !== parsed.body
-            ) {
-                this.sourceRuntime.replaceSourceFromExternal(parsed.body);
-            }
-            this.lastLoadedBody = parsed.body;
-            this.lastLoadedFrontmatter = parsed.frontmatter;
-            for (const peer of viewsByDocumentStore.get(this.documentStore) ??
-                []) {
-                if (peer === this) continue;
-                peer.data = data;
-                peer.sourceRuntime = this.sourceRuntime;
-                peer.lastLoadedBody = parsed.body;
-                peer.lastLoadedFrontmatter = parsed.frontmatter;
-            }
+            this.syncSourceData(data);
             const persistPath = this.activeFilePath ?? this.file?.path ?? null;
             if (persistPath && !options.alreadyPersisted) {
                 if (mode === 'content-only') {
@@ -2028,7 +2041,6 @@ export class MandalaView extends TextFileView {
                             ? {
                                   before: previousData,
                                   after: data,
-                                  dayPlanDays,
                               }
                             : undefined;
                     this.queueSectionEdits(persistPath, sectionEdits, prepared);
@@ -2045,6 +2057,22 @@ export class MandalaView extends TextFileView {
         }
         if (this.fullHydrated) this.workingSetCooldown.schedule();
     };
+
+    private syncSourceData(data: string) {
+        const { body, frontmatter } = extractFrontmatter(data);
+        if (this.sourceRuntime && this.sourceRuntime.source !== body)
+            this.sourceRuntime.replaceSourceFromExternal(body);
+        this.data = data;
+        this.lastLoadedBody = body;
+        this.lastLoadedFrontmatter = frontmatter;
+        for (const peer of viewsByDocumentStore.get(this.documentStore) ?? []) {
+            if (peer === this) continue;
+            peer.data = data;
+            peer.sourceRuntime = this.sourceRuntime;
+            peer.lastLoadedBody = body;
+            peer.lastLoadedFrontmatter = frontmatter;
+        }
+    }
 
     private loadInitialData = async () => {
         invariant(this.file);
@@ -2147,14 +2175,15 @@ export class MandalaView extends TextFileView {
         if (this.persistence.hasCommitListener()) return;
         this.removePersistenceCommitListener =
             this.persistence.addCommitListener({
-                onSectionsCommitted: (path, edits) => {
+                onSectionsCommitted: (path, edits, sourceChanged) => {
                     if (this.getCurrentFilePath() !== path) return;
                     for (const peer of viewsByDocumentStore.get(
                         this.documentStore,
                     ) ?? [this]) {
-                        if (peer.getCurrentFilePath() === path) {
-                            peer.documentSearch.applyCommittedEdits(edits);
-                        }
+                        if (peer.getCurrentFilePath() !== path) continue;
+                        if (sourceChanged && peer.getCurrentDayPlanDays())
+                            peer.documentSearch.resetAll();
+                        else peer.documentSearch.applyCommittedEdits(edits);
                     }
                 },
                 onStructureCommitted: (path) => {
@@ -2237,6 +2266,9 @@ export class MandalaView extends TextFileView {
         const bodyHasChanged = body !== this.lastLoadedBody;
         const frontmatterHasChanged =
             frontmatter !== this.lastLoadedFrontmatter;
+        const diskPath = this.getCurrentFilePath();
+        if (diskPath && (emptyStore || bodyHasChanged || frontmatterHasChanged))
+            this.persistence.setDiskSource(diskPath, this.data);
 
         // Fast bootstrap projects only visible sections. Load the incoming
         // YAML first so initial defaults cannot replace the file's settings.
@@ -2321,6 +2353,8 @@ export class MandalaView extends TextFileView {
                 Boolean(initialTarget) &&
                 runtime?.builtIndex?.diagnostics.valid !== false;
             if (canFastBootstrap && initialTarget) {
+                if (activation.dayPlan && !emptyStore && bodyHasChanged)
+                    this.documentSearch.resetAll();
                 this.initialBootstrapTarget = initialTarget;
                 if (this.mandalaMode === '9x9') {
                     this.materializeSections(
@@ -2603,10 +2637,7 @@ export class MandalaView extends TextFileView {
         let target: string | null = null;
         const { body } = extractFrontmatter(this.data);
         const bodyOffset = this.data.length - body.length;
-        if (
-            this.sourceRuntime.builtIndex === null &&
-            this.getCurrentDayPlanDays()
-        ) {
+        if (this.getCurrentDayPlanDays()) {
             const frontmatterLineCount =
                 this.data.slice(0, bodyOffset).split('\n').length - 1;
             return this.sourceRuntime.getSectionIdAtLine(

@@ -790,39 +790,57 @@ describe('section-native-editor-session initial cursor placement', () => {
         );
     });
 
-    it('saves a real section edit while preserving a newer unrelated section', async () => {
-        const actual = await vi.importActual<
-            typeof import('src/mandala-display/logic/apply-section-patch')
-        >('src/mandala-display/logic/apply-section-patch');
-        getSectionContentBySection.mockImplementation(
-            actual.getSectionContentBySection,
-        );
-        applySectionPatch.mockImplementation(actual.applySectionPatch);
-        const sectionContent = 'original';
-        const {
-            view,
-            saveCallbacks,
-            modifyMock,
-            setSourceMarkdown,
-            setEditorValue,
-        } = createView({ sectionContent });
-        setSourceMarkdown(
-            '<!--section: 1-->root\n<!--section: 1.1-->\noriginal\n<!--section: 2-->old',
-        );
-        await startSectionNativeEditorSession(view as never, 'node-1');
-        setSourceMarkdown(
-            '<!--section: 1-->root\n<!--section: 1.1-->\noriginal\n<!--section: 2-->external',
-        );
-        setEditorValue('my edit');
-        saveCallbacks[0]?.();
-        await vi.waitFor(() => expect(modifyMock).toHaveBeenCalledOnce());
-        expect(modifyMock.mock.calls[0][1]).toContain(
-            '<!--section: 1.1-->\nmy edit',
-        );
-        expect(modifyMock.mock.calls[0][1]).toContain(
-            '<!--section: 2-->external',
-        );
-    });
+    it.each([false, true])(
+        'preserves unrelated changes during a real native section edit, annual=%s',
+        async (annual) => {
+            const actual = await vi.importActual<
+                typeof import('src/mandala-display/logic/apply-section-patch')
+            >('src/mandala-display/logic/apply-section-patch');
+            getSectionContentBySection.mockImplementation(
+                actual.getSectionContentBySection,
+            );
+            applySectionPatch.mockImplementation(actual.applySectionPatch);
+            const sectionContent = 'original';
+            const {
+                view,
+                saveCallbacks,
+                modifyMock,
+                setSourceMarkdown,
+                setEditorValue,
+            } = createView({ sectionContent });
+            const frontmatter = annual
+                ? '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n'
+                : '';
+            const otherSlots = annual
+                ? Array.from(
+                      { length: 7 },
+                      (_, index) => `<!--section: 1.${index + 2}-->\n`,
+                  ).join('')
+                : '';
+            const source =
+                frontmatter +
+                '<!--section: 1-->root\n<!--section: 1.1-->\noriginal\n' +
+                otherSlots +
+                '<!--section: 2-->old';
+            setSourceMarkdown(source);
+            await startSectionNativeEditorSession(view as never, 'node-1');
+            setSourceMarkdown(
+                source.replace(
+                    '<!--section: 2-->old',
+                    '<!--section: 2-->external',
+                ),
+            );
+            setEditorValue('my edit');
+            saveCallbacks[0]?.();
+            await vi.waitFor(() => expect(modifyMock).toHaveBeenCalledOnce());
+            expect(modifyMock.mock.calls[0][1]).toContain(
+                '<!--section: 1.1-->\nmy edit',
+            );
+            expect(modifyMock.mock.calls[0][1]).toContain(
+                '<!--section: 2-->external',
+            );
+        },
+    );
 
     it('retains the temp file if native editing introduces a section marker', async () => {
         const actual = await vi.importActual<
@@ -832,9 +850,26 @@ describe('section-native-editor-session initial cursor placement', () => {
             actual.getSectionContentBySection,
         );
         applySectionPatch.mockImplementation(actual.applySectionPatch);
-        const { view, saveCallbacks, modifyMock, setEditorValue } = createView({
+        const {
+            view,
+            saveCallbacks,
+            modifyMock,
+            setEditorValue,
+            setSourceMarkdown,
+        } = createView({
             sectionContent: 'original',
         });
+        setSourceMarkdown(
+            [
+                '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---',
+                '<!--section: 1-->root',
+                ...Array.from(
+                    { length: 8 },
+                    (_, index) => `<!--section: 1.${index + 1}-->original`,
+                ),
+                '<!--section: 2-->next day',
+            ].join('\n'),
+        );
         await startSectionNativeEditorSession(view as never, 'node-1');
         const cleanupCount = deleteSectionSessionTempFile.mock.calls.length;
         setEditorValue('changed\n<!--section: 1.1.1-->\nchild');

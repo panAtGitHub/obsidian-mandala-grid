@@ -1,8 +1,79 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MandalaSourceRuntime } from 'src/mandala-document/runtime/source-document-runtime';
 import { DocumentSearch } from 'src/stores/view/subscriptions/effects/document-search/document-search';
+import Fuse from 'fuse.js';
 
 describe('DocumentSearch', () => {
+    it('starts an annual saved search from disk and orders fuzzy hits by section', () => {
+        const disk = '<!--section: 1-->tomatto\n<!--section: 2-->tomato';
+        const live = new MandalaSourceRuntime(
+            disk.replace('tomatto', 'pending edit'),
+        );
+        const view = {
+            documentStore: {
+                getValue: () => ({ sections: { section_id: {} } }),
+            },
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => live,
+            getSourceSectionIds: () => live.getSectionIds(),
+            getCommittedDayPlanMarkdown: () => disk,
+        };
+        const search = new DocumentSearch(view as never);
+        expect(search.search('pending edit').has('1')).toBe(true);
+        expect(search.searchSaved('pending edit').size).toBe(0);
+        expect([...search.searchSaved('tomato', 'fuzzy').keys()]).toEqual([
+            '1',
+            '2',
+        ]);
+    });
+
+    it('invalidates annual Fuse indexes on save and rebuilds only on a query', () => {
+        const runtime = new MandalaSourceRuntime(
+            '<!--section: 1-->match\n<!--section: 2-->another match',
+        );
+        const node = runtime.getNodeId('1')!;
+        const state = {
+            sections: {
+                section_id: { '1': node },
+                id_section: { [node]: '1' },
+            },
+            document: { content: { [node]: { content: 'match' } } },
+        };
+        const search = new DocumentSearch({
+            documentStore: { getValue: () => state },
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => runtime,
+            getSourceSectionIds: () => runtime.getSectionIds(),
+            getCurrentDayPlanDays: () => 365,
+        } as never);
+        search.search('match');
+        search.searchSaved('another', 'fuzzy');
+        const setCollection = vi.spyOn(Fuse.prototype, 'setCollection');
+        try {
+            state.document.content[node].content = 'new match';
+            search.applyDocumentAction(
+                {
+                    type: 'document/update-node-content',
+                    payload: { nodeId: node, content: 'new match' },
+                } as never,
+                state as never,
+            );
+            search.applyCommittedEdits([
+                { sectionId: '1', before: 'match', after: 'new match' },
+            ]);
+            expect(
+                setCollection.mock.calls.every(([items]) => items.length === 1),
+            ).toBe(true);
+            setCollection.mockClear();
+            expect(search.search('new match').has('1')).toBe(true);
+            expect(
+                setCollection.mock.calls.some(([items]) => items.length === 2),
+            ).toBe(true);
+        } finally {
+            setCollection.mockRestore();
+        }
+    });
+
     it('reads all source sections without hydrating the reactive document', () => {
         const runtime = new MandalaSourceRuntime(
             [

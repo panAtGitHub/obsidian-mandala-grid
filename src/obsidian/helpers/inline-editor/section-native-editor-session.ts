@@ -16,6 +16,11 @@ import { deleteSectionSessionTempFile } from 'src/obsidian/helpers/inline-editor
 import { MandalaSourceRuntime } from 'src/mandala-document/runtime/source-document-runtime';
 import { patchSectionContents } from 'src/mandala-document/runtime/patch-section-contents';
 import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
+import { SECTION_MARKER_RE } from 'src/mandala-document/engine/parse-sections';
+import {
+    daysInYear,
+    parseDayPlanFrontmatter,
+} from 'src/mandala-display/logic/day-plan';
 import { id } from 'src/shared/helpers/id';
 import type { LeftSidebarStateSnapshot } from 'src/stores/view/view-state-type';
 
@@ -261,46 +266,39 @@ const writeSessionToSource = async (
 ) => {
     let lineForJump = 0;
     await view.app.vault.process(sourceFile, (markdown) => {
+        if (new RegExp(SECTION_MARKER_RE.source).test(replacement))
+            throw new Error('section 内容包含结构标记');
         const patched = applySectionPatch(
             markdown,
             session.section,
             replacement,
         );
         if (!patched) throw new Error('未找到对应 section');
-        const dayPlanDays = view.getCurrentDayPlanDays?.();
-        if (dayPlanDays) {
+        const plan = parseDayPlanFrontmatter(
+            extractFrontmatter(markdown).frontmatter,
+        );
+        if (plan) {
             const candidateBody = extractFrontmatter(patched.markdown).body;
-            const currentBody = extractFrontmatter(markdown).body;
             const candidate = new MandalaSourceRuntime(
                 candidateBody,
                 0,
-                dayPlanDays,
-            );
-            const current = new MandalaSourceRuntime(
-                currentBody,
-                0,
-                dayPlanDays,
+                daysInYear(plan.year),
             );
             const after = candidate.getContent(session.section);
             if (
-                current.getContent(session.section) !==
-                    session.originalSourceContent ||
-                after === null
+                after === null ||
+                candidate.builtIndex?.diagnostics.valid === false
             ) {
                 throw new Error('无法安全识别编辑后的 section');
             }
             lineForJump = patched.lineForJump;
-            return patchSectionContents(
-                markdown,
-                [
-                    {
-                        sectionId: session.section,
-                        before: session.originalSourceContent,
-                        after,
-                    },
-                ],
-                { dayPlanDays },
-            );
+            return patchSectionContents(markdown, [
+                {
+                    sectionId: session.section,
+                    before: session.originalSourceContent,
+                    after,
+                },
+            ]);
         }
         const candidate = new MandalaSourceRuntime(
             extractFrontmatter(patched.markdown).body,
@@ -518,11 +516,12 @@ export const startSectionNativeEditorSession = async (
             new Notice(tx('未找到对应 section 内容，无法进入编辑。'));
             return;
         }
-        const dayPlanDays = view.getCurrentDayPlanDays?.();
+        const { frontmatter, body } = extractFrontmatter(sourceMarkdown);
+        const plan = parseDayPlanFrontmatter(frontmatter);
         const sourceRuntime = new MandalaSourceRuntime(
-            extractFrontmatter(sourceMarkdown).body,
+            body,
             0,
-            dayPlanDays ?? 0,
+            plan ? daysInYear(plan.year) : 0,
         );
         const originalSourceContent = sourceRuntime.getContent(section);
         if (
@@ -546,7 +545,7 @@ export const startSectionNativeEditorSession = async (
                     getSectionCursorKey(sourceFile.path, section),
                 ),
             },
-            extractFrontmatter(sourceMarkdown).frontmatter,
+            frontmatter,
             section,
             () => view.getEffectiveMandalaSettings().view.subgridMaxDepth,
         );

@@ -295,13 +295,14 @@ export const resolveNx9StructureContext = ({
         sectionLookup,
         dayPlanDays,
     );
-    const effectiveCoreSections = collectEffectiveNx9CoreSections({
-        sectionIdMap,
-        documentContent,
-        activeSection,
-        sectionLookup,
-        dayPlanDays,
-    });
+    const effectiveCoreSections = dayPlanDays
+        ? coreSections
+        : collectEffectiveNx9CoreSections({
+              sectionIdMap,
+              documentContent,
+              activeSection,
+              sectionLookup,
+          });
     const rows = dayPlanDays
         ? effectiveCoreSections.map((coreSection) => ({
               kind: 'real-core-row' as const,

@@ -401,7 +401,6 @@ export class MandalaSourceRuntime implements SectionLookup {
             }
             if (markerLine > line) break;
             target = match[1]?.trim() ?? target;
-            cursor = markerStart + match[0].length;
         }
         return target;
     }
@@ -480,17 +479,9 @@ export class MandalaSourceRuntime implements SectionLookup {
 
     replaceSourceFromExternal(source: string) {
         this.currentRevision += 1;
-        const visibleDays = this.dayPlanDays
-            ? new Set(
-                  [...this.visibleRanges.keys()].map(
-                      (sectionId) => sectionId.split('.')[0] ?? sectionId,
-                  ),
-              )
-            : null;
         this.currentSource = source;
         if (this.dayPlanDays && !this.currentIndex) {
             this.visibleRanges.clear();
-            for (const day of visibleDays ?? []) this.readDay(day);
             return null;
         }
         this.currentIndex = buildSectionIndex(source, {

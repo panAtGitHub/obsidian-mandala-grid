@@ -67,19 +67,21 @@ export const createNx9ContextRuntime = ({
             normalizeNx9VisibleSection(activeSection) ?? '';
         const structureActiveSection =
             normalizedActiveSection.split('.')[0] ?? normalizedActiveSection;
-        const baseKey = [
-            resolveObjectKey(documentSnapshot.sectionIdMap),
-            resolveObjectKey(sectionLookup),
-            rowsPerPage,
-            coreSectionMax ?? 'unlimited',
-            dayPlanDays ?? 'generic',
-            structureActiveSection,
-        ].join('|');
+        const baseKey = dayPlanDays
+            ? `annual|${dayPlanDays}|${rowsPerPage}`
+            : [
+                  resolveObjectKey(documentSnapshot.sectionIdMap),
+                  resolveObjectKey(sectionLookup),
+                  rowsPerPage,
+                  coreSectionMax ?? 'unlimited',
+                  structureActiveSection,
+              ].join('|');
         const cacheKey = dayPlanDays
             ? baseKey
             : [baseKey, documentSnapshot.contentRevision].join('|');
         const cached = structureCache.get(cacheKey);
         if (cached) {
+            if (dayPlanDays) return cached;
             const shapeKey = resolveStructureShapeKey(cached);
             structureKeyByContext.set(
                 cached,
@@ -100,7 +102,9 @@ export const createNx9ContextRuntime = ({
             dayPlanDays,
         });
         const nextShapeKey = resolveStructureShapeKey(value);
-        const shapeKey = `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|${dayPlanDays ?? 'generic'}|${nextShapeKey}`;
+        const shapeKey = dayPlanDays
+            ? baseKey
+            : `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|generic|${nextShapeKey}`;
         const previous =
             stableStructures.get(shapeKey) ??
             latestStructureByBaseKey.get(baseKey);
