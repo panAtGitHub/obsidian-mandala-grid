@@ -122,4 +122,34 @@ describe('DocumentSearch', () => {
 
         expect(getSourceSectionIds).not.toHaveBeenCalled();
     });
+
+    it('updates a shared saved-search cache from another pane without building its index', () => {
+        const runtime = new MandalaSourceRuntime('<!--section: 1-->old');
+        const nodeOne = runtime.getNodeId('1') ?? '';
+        const documentState = {
+            sections: {
+                section_id: { '1': nodeOne },
+                id_section: { [nodeOne]: '1' },
+            },
+            document: { content: { [nodeOne]: { content: 'old' } } },
+            meta: { mandalaV2: { contentRevision: 0 } },
+        };
+        const documentStore = { getValue: () => documentState };
+        const view = {
+            documentStore,
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => runtime.lookup,
+            getSourceSectionIds: () => runtime.index.canonicalOrderedIds,
+        };
+        const firstPane = new DocumentSearch(view as never);
+        expect(firstPane.searchSaved('old')).toHaveProperty('size', 1);
+
+        const secondPane = new DocumentSearch(view as never);
+        documentState.document.content[nodeOne].content = 'new';
+        secondPane.applyCommittedEdits([
+            { sectionId: '1', before: 'old', after: 'new' },
+        ]);
+
+        expect(firstPane.searchSaved('old')).toEqual(new Map());
+    });
 });

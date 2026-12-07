@@ -206,8 +206,14 @@ export class DocumentSearch {
     ): NodeSearchResult | null =>
         this.createFuse([item], true).search(query)[0] ?? null;
 
-    private updateCachedSection = (sectionId: string) => {
-        const item = this.committedCollection.get(sectionId);
+    private updateCachedSection = (
+        sectionId: string,
+        nextItem?: SearchItem | null,
+    ) => {
+        const item =
+            nextItem === undefined
+                ? this.committedCollection.get(sectionId)
+                : nextItem;
         for (const cached of this.cachedSearches.values()) {
             const result = item
                 ? cached.fuzzySearch
@@ -280,6 +286,7 @@ export class DocumentSearch {
     applyCommittedEdits = (edits: SectionContentEdit[]) => {
         if (edits.length === 0) return;
         const documentState = this.view.documentStore.getValue();
+        const updatedItems = new Map<string, SearchItem | null>();
         for (const edit of edits) {
             const nodeId =
                 this.view.getSectionLookup?.().getNodeId(edit.sectionId) ??
@@ -287,6 +294,7 @@ export class DocumentSearch {
             if (!nodeId || edit.after.length === 0) {
                 this.collection.delete(edit.sectionId);
                 this.committedCollection.delete(edit.sectionId);
+                updatedItems.set(edit.sectionId, null);
                 continue;
             }
             const item = {
@@ -294,6 +302,7 @@ export class DocumentSearch {
                 nodeId,
                 content: edit.after,
             };
+            updatedItems.set(edit.sectionId, item);
             if (this.collectionInitialized) {
                 this.collection.set(edit.sectionId, item);
             }
@@ -306,12 +315,14 @@ export class DocumentSearch {
             const committedCollection = [...this.committedCollection.values()];
             for (const fuse of this.committedFuses.values())
                 fuse.setCollection(committedCollection);
-            for (const edit of edits) this.updateCachedSection(edit.sectionId);
         }
         if (
             this.committedCollectionInitialized ||
             this.cachedSearches.size > 0
         ) {
+            for (const [sectionId, item] of updatedItems) {
+                this.updateCachedSection(sectionId, item);
+            }
             this.savedSearchRevision.update((value) => value + 1);
         }
     };
