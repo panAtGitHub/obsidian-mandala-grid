@@ -90,6 +90,18 @@ describe('MandalaSourceRuntime', () => {
         expect(runtime.builtIndex).toBeNull();
     });
 
+    it('resolves a lazy day-plan line without building the full index', () => {
+        const runtime = new MandalaSourceRuntime(
+            '<!--section: 1-->one\nbody\n<!--section: 1.1-->slot',
+            0,
+            1,
+        );
+
+        expect(runtime.getSectionIdAtLine(0)).toBe('1');
+        expect(runtime.getSectionIdAtLine(2)).toBe('1.1');
+        expect(runtime.builtIndex).toBeNull();
+    });
+
     it('patches multiple sections by descending source offsets and reindexes once', () => {
         const runtime = new MandalaSourceRuntime(
             [

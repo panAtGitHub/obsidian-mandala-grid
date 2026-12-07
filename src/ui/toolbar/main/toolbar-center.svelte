@@ -208,6 +208,7 @@
                 slots,
             },
         });
+        view.materializeWeekPlanWorkingSet?.();
     };
 
     const showCalendarSlotsMenu = (event: MouseEvent) => {

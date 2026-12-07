@@ -385,6 +385,27 @@ export class MandalaSourceRuntime implements SectionLookup {
                   null;
     }
 
+    getSectionIdAtLine(line: number) {
+        if (line < 0) return null;
+        let markerLine = 0;
+        let cursor = 0;
+        let target: string | null = null;
+        const markerRegex = new RegExp(SECTION_MARKER_RE.source, 'g');
+        for (const match of this.currentSource.matchAll(markerRegex)) {
+            const markerStart = match.index ?? -1;
+            if (markerStart < 0) continue;
+            while (cursor < markerStart) {
+                if (this.currentSource.charCodeAt(cursor) === 10)
+                    markerLine += 1;
+                cursor += 1;
+            }
+            if (markerLine > line) break;
+            target = match[1]?.trim() ?? target;
+            cursor = markerStart + match[0].length;
+        }
+        return target;
+    }
+
     getSectionIds() {
         return this.index.canonicalOrderedIds;
     }

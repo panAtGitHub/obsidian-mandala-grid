@@ -2603,6 +2603,16 @@ export class MandalaView extends TextFileView {
         let target: string | null = null;
         const { body } = extractFrontmatter(this.data);
         const bodyOffset = this.data.length - body.length;
+        if (
+            this.sourceRuntime.builtIndex === null &&
+            this.getCurrentDayPlanDays()
+        ) {
+            const frontmatterLineCount =
+                this.data.slice(0, bodyOffset).split('\n').length - 1;
+            return this.sourceRuntime.getSectionIdAtLine(
+                line - frontmatterLineCount,
+            );
+        }
         for (const sectionId of this.sourceRuntime.index.sourceOrderedIds) {
             const range = this.sourceRuntime.index.byId.get(sectionId);
             if (!range) continue;

@@ -5,6 +5,7 @@ import { DocumentStoreAction } from 'src/mandala-document/state/document-store-a
 import { DocumentState } from 'src/mandala-document/state/document-state-type';
 import type { SectionContentEdit } from 'src/mandala-document/runtime/patch-section-contents';
 import type { SavedSearchMatch } from 'src/mandala-settings/state/settings-type';
+import { compareSectionIds } from 'src/mandala-document/engine/section-utils';
 
 type SearchItem = { sectionId: string; nodeId: string; content: string };
 type CachedSearch = {
@@ -215,6 +216,7 @@ export class DocumentSearch {
                 ? this.committedCollection.get(sectionId)
                 : nextItem;
         for (const cached of this.cachedSearches.values()) {
+            const wasPresent = cached.results.has(sectionId);
             const result = item
                 ? cached.fuzzySearch
                     ? this.getFuzzyResult(item, cached.query)
@@ -222,6 +224,13 @@ export class DocumentSearch {
                 : null;
             if (result) cached.results.set(sectionId, result);
             else cached.results.delete(sectionId);
+            if (Boolean(result) !== wasPresent) {
+                cached.results = new Map(
+                    [...cached.results.entries()].sort((left, right) =>
+                        compareSectionIds(left[0], right[0]),
+                    ),
+                );
+            }
         }
     };
 

@@ -75,7 +75,9 @@ export const createNx9ContextRuntime = ({
             dayPlanDays ?? 'generic',
             structureActiveSection,
         ].join('|');
-        const cacheKey = [baseKey, documentSnapshot.contentRevision].join('|');
+        const cacheKey = dayPlanDays
+            ? baseKey
+            : [baseKey, documentSnapshot.contentRevision].join('|');
         const cached = structureCache.get(cacheKey);
         if (cached) {
             const shapeKey = resolveStructureShapeKey(cached);

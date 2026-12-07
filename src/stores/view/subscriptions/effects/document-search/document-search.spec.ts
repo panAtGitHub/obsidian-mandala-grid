@@ -152,4 +152,42 @@ describe('DocumentSearch', () => {
 
         expect(firstPane.searchSaved('old')).toEqual(new Map());
     });
+
+    it('keeps a newly matching saved-search section in section order', () => {
+        const runtime = new MandalaSourceRuntime(
+            '<!--section: 1-->one\n<!--section: 2-->match',
+        );
+        const nodeOne = runtime.getNodeId('1') ?? '';
+        const nodeTwo = runtime.getNodeId('2') ?? '';
+        const documentState = {
+            sections: {
+                section_id: { '1': nodeOne, '2': nodeTwo },
+                id_section: { [nodeOne]: '1', [nodeTwo]: '2' },
+            },
+            document: {
+                content: {
+                    [nodeOne]: { content: 'one' },
+                    [nodeTwo]: { content: 'match' },
+                },
+            },
+            meta: { mandalaV2: { contentRevision: 0 } },
+        };
+        const view = {
+            documentStore: { getValue: () => documentState },
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => runtime.lookup,
+            getSourceSectionIds: () => runtime.index.canonicalOrderedIds,
+        };
+        const search = new DocumentSearch(view as never);
+        search.searchSaved('match');
+        documentState.document.content[nodeOne].content = 'match';
+        search.applyCommittedEdits([
+            { sectionId: '1', before: 'one', after: 'match' },
+        ]);
+
+        expect(Array.from(search.searchSaved('match').keys())).toEqual([
+            '1',
+            '2',
+        ]);
+    });
 });

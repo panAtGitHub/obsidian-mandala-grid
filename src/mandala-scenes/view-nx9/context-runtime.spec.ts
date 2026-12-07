@@ -190,4 +190,27 @@ describe('nx9-context-runtime', () => {
 
         expect(second).toBe(first);
     });
+
+    it('does not rebuild annual structure for content-only revisions', () => {
+        const recordPerfEvent = vi.fn();
+        const runtime = createNx9ContextRuntime({ recordPerfEvent });
+        const first = runtime.resolveStructureContext({
+            documentSnapshot,
+            rowsPerPage: 5,
+            activeSection: '1',
+            dayPlanDays: 365,
+        });
+        const second = runtime.resolveStructureContext({
+            documentSnapshot: {
+                ...documentSnapshot,
+                contentRevision: documentSnapshot.contentRevision + 1,
+            },
+            rowsPerPage: 5,
+            activeSection: '1',
+            dayPlanDays: 365,
+        });
+
+        expect(second).toBe(first);
+        expect(recordPerfEvent).toHaveBeenCalledTimes(1);
+    });
 });
