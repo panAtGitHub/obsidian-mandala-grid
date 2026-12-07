@@ -92,6 +92,14 @@
         focusPanel(side);
         exitSubgridFromButton(event);
     };
+
+    const focusPanelDayPlanToday = (
+        side: DisplayPanel['side'],
+        event: MouseEvent,
+    ) => {
+        focusPanel(side);
+        focusDayPlanTodayFromButton(event);
+    };
 </script>
 
 <div class:day-plan-dual-grid={!!dayPlanComparison} class="day-plan-panels">
@@ -253,14 +261,15 @@
                                                 </span>
                                             </button>
                                         {/if}
-                                        {#if !dayPlanComparison && dayPlanEnabled && showDayPlanTodayButton && dayPlanTodayTargetSection && activeCoreSection !== dayPlanTodayTargetSection}
+                                        {#if dayPlanEnabled && showDayPlanTodayButton && dayPlanTodayTargetSection && (dayPlanComparison ? panel.theme !== dayPlanTodayTargetSection : activeCoreSection !== dayPlanTodayTargetSection)}
                                             <button
                                                 class="mandala-subgrid-btn mandala-subgrid-btn--today"
                                                 type="button"
                                                 aria-label={todayButtonLabel}
                                                 title={todayButtonLabel}
                                                 on:click={(event) =>
-                                                    focusDayPlanTodayFromButton(
+                                                    focusPanelDayPlanToday(
+                                                        panel.side,
                                                         event,
                                                     )}
                                             >
