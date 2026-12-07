@@ -143,6 +143,7 @@ export type Nx9SceneProjection = {
             activeSection: string | null;
             activeCoreSection: string | null;
             activeCell: { row: number; col: number; page?: number } | null;
+            dayPlanDays?: number;
         };
     };
 };

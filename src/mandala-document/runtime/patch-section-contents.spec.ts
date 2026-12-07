@@ -76,4 +76,51 @@ describe('patchSectionContents', () => {
             ]),
         ).toThrow();
     });
+
+    it('patches complete annual day-plan sections without a full index', () => {
+        const source = Array.from({ length: 2 }, (_, dayIndex) =>
+            Array.from({ length: 9 }, (_, slotIndex) => {
+                const section =
+                    dayIndex + 1 + (slotIndex ? `.${slotIndex}` : '');
+                return `<!--section: ${section}-->${section}`;
+            }).join('\n'),
+        ).join('\n');
+
+        expect(
+            patchSectionContents(
+                source,
+                [
+                    {
+                        sectionId: '2.1',
+                        before: '2.1',
+                        after: 'a longer value',
+                    },
+                    { sectionId: '2.8', before: '2.8', after: '' },
+                ],
+                { dayPlanDays: 2 },
+            ),
+        ).toContain('<!--section: 2.1-->\na longer value');
+        expect(() =>
+            patchSectionContents(
+                source,
+                [{ sectionId: '2.8', before: 'wrong', after: 'new' }],
+                { dayPlanDays: 2 },
+            ),
+        ).toThrow();
+    });
+
+    it('does not use the annual fast path for an incomplete day', () => {
+        const runtimeSource = [
+            '<!--section: 1-->1',
+            '<!--section: 1.1-->1.1',
+        ].join('\n');
+
+        expect(() =>
+            patchSectionContents(
+                runtimeSource,
+                [{ sectionId: '1', before: '1', after: 'updated' }],
+                { dayPlanDays: 1 },
+            ),
+        ).toThrow('九格不完整');
+    });
 });

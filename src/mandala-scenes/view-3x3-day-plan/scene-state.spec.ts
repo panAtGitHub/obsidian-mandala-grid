@@ -113,6 +113,37 @@ describe('view-3x3-day-plan/scene-state', () => {
         });
     });
 
+    it('skips preparation for a complete lazy annual day', () => {
+        const view = {
+            getEffectiveMandalaSettings: () => ({
+                view: { subgridMaxDepth: 2 },
+            }),
+        };
+        const sectionToNodeId = { '280': 'center' };
+        const sectionLookup = {
+            hasCompleteDayPlanDay: () => true,
+            has: () => true,
+        };
+
+        syncThreeByThreeDayPlanSceneState({
+            view: view as never,
+            mode: '3x3',
+            subgridTheme: '280',
+            documentState: { meta: { isMandala: true } } as never,
+            sectionToNodeId,
+            sectionLookup: sectionLookup as never,
+            dayPlan: { enabled: true, year: 2026, slots: {} },
+            dayPlanTodayNavigation: {
+                isDayPlan: true,
+                targetSection: '280',
+                canNavigate: true,
+            },
+        });
+
+        expect(mocks.ensureChildrenForSection).not.toHaveBeenCalled();
+        expect(mocks.applyDayPlanToCore).not.toHaveBeenCalled();
+    });
+
     it('delegates the today target section lookup to navigation state', () => {
         expect(
             resolveThreeByThreeDayPlanTodayTargetSection({

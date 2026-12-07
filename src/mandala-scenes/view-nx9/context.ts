@@ -81,23 +81,33 @@ export const normalizeNx9VisibleSection = (
 export const collectNx9CoreSections = (
     sectionIdMap: Record<string, string | undefined>,
     sectionLookup?: SectionLookup,
+    dayPlanDays?: number,
 ) =>
-    (
-        sectionLookup?.getRootSections?.() ??
-        buildMandalaTopologyIndex(sectionIdMap).coreSections
-    ).filter((section) => CORE_SECTION_PATTERN.test(section));
+    dayPlanDays
+        ? Array.from({ length: dayPlanDays }, (_, index) => String(index + 1))
+        : (
+              sectionLookup?.getRootSections?.() ??
+              buildMandalaTopologyIndex(sectionIdMap).coreSections
+          ).filter((section) => CORE_SECTION_PATTERN.test(section));
 
 export const collectEffectiveNx9CoreSections = ({
     sectionIdMap,
     documentContent,
     activeSection,
     sectionLookup,
+    dayPlanDays,
 }: {
     sectionIdMap: Record<string, string | undefined>;
     documentContent: Content;
     activeSection?: string | null | undefined;
     sectionLookup?: SectionLookup;
+    dayPlanDays?: number;
 }) => {
+    if (dayPlanDays) {
+        return Array.from({ length: dayPlanDays }, (_, index) =>
+            String(index + 1),
+        );
+    }
     const topology = buildMandalaTopologyIndex(sectionIdMap);
     const sectionIds =
         sectionLookup?.getSectionIds?.() ?? topology.sectionsWithNode;
@@ -235,6 +245,7 @@ export const resolveNx9Context = ({
     activeCell,
     coreSectionMax,
     sectionLookup,
+    dayPlanDays,
 }: {
     sectionIdMap: Record<string, string | undefined>;
     documentContent: Content;
@@ -243,6 +254,7 @@ export const resolveNx9Context = ({
     activeCell?: Nx9ActiveCell | null | undefined;
     coreSectionMax?: SectionRangeLimit | undefined;
     sectionLookup?: SectionLookup;
+    dayPlanDays?: number;
 }): Nx9Context => {
     const structureContext = resolveNx9StructureContext({
         sectionIdMap,
@@ -251,6 +263,7 @@ export const resolveNx9Context = ({
         activeSection,
         coreSectionMax,
         sectionLookup,
+        dayPlanDays,
     });
     return resolveNx9PageContext({
         structureContext,
@@ -266,6 +279,7 @@ export const resolveNx9StructureContext = ({
     activeSection,
     coreSectionMax,
     sectionLookup,
+    dayPlanDays,
 }: {
     sectionIdMap: Record<string, string | undefined>;
     documentContent: Content;
@@ -273,19 +287,27 @@ export const resolveNx9StructureContext = ({
     activeSection: string | null | undefined;
     coreSectionMax?: SectionRangeLimit | undefined;
     sectionLookup?: SectionLookup;
+    dayPlanDays?: number;
 }): Nx9StructureContext => {
     const normalizedRowsPerPage = normalizeNx9RowsPerPage(rowsPerPage);
-    const coreSections = collectNx9CoreSections(sectionIdMap, sectionLookup);
+    const coreSections = collectNx9CoreSections(
+        sectionIdMap,
+        sectionLookup,
+        dayPlanDays,
+    );
     const effectiveCoreSections = collectEffectiveNx9CoreSections({
         sectionIdMap,
         documentContent,
         activeSection,
         sectionLookup,
+        dayPlanDays,
     });
-    const rows = buildNx9Rows(
-        effectiveCoreSections,
-        coreSectionMax ?? 'unlimited',
-    );
+    const rows = dayPlanDays
+        ? effectiveCoreSections.map((coreSection) => ({
+              kind: 'real-core-row' as const,
+              coreSection,
+          }))
+        : buildNx9Rows(effectiveCoreSections, coreSectionMax ?? 'unlimited');
     const totalPages = getNx9TotalPages(rows.length, normalizedRowsPerPage);
 
     return {

@@ -52,6 +52,14 @@ describe('consumePendingEphemeralState', () => {
         ).toEqual({ consumed: true, nextState: null });
     });
 
+    it('consumes an explicit day-plan section handled by bootstrap', () => {
+        const pendingState = { line: 12, dayPlanSection: '340.2' };
+
+        expect(
+            consumePendingEphemeralState(pendingState, pendingState),
+        ).toEqual({ consumed: true, nextState: null });
+    });
+
     it('keeps other ephemeral fields after consuming the line', () => {
         const pendingState = {
             line: 12,

@@ -92,21 +92,48 @@ const toRangeLimit = (value: unknown): SectionRangeLimit | undefined => {
 const stripFrontmatterMarkers = (frontmatter: string) =>
     frontmatter.replace(/^---\n/, '').replace(/\n---\n?$/, '');
 
+let cachedFrontmatter: string | null = null;
+let cachedParsedSettings: MandalaFrontmatterSettings | null = null;
+
+const cloneFrontmatterSettings = (
+    settings: MandalaFrontmatterSettings,
+): MandalaFrontmatterSettings => ({
+    ...(settings.view ? { view: { ...settings.view } } : {}),
+    ...(settings.general ? { general: { ...settings.general } } : {}),
+});
+
 export const parseMandalaFrontmatterSettings = (
     frontmatter: string,
 ): MandalaFrontmatterSettings => {
-    if (!frontmatter.trim()) return {};
+    if (frontmatter === cachedFrontmatter && cachedParsedSettings) {
+        return cloneFrontmatterSettings(cachedParsedSettings);
+    }
+    if (!frontmatter.trim()) {
+        cachedFrontmatter = frontmatter;
+        cachedParsedSettings = {};
+        return {};
+    }
     let parsed: unknown = null;
     try {
         parsed = parseYaml(stripFrontmatterMarkers(frontmatter));
     } catch {
+        cachedFrontmatter = frontmatter;
+        cachedParsedSettings = {};
         return {};
     }
     const root = toRecord(parsed);
-    if (!root) return {};
+    if (!root) {
+        cachedFrontmatter = frontmatter;
+        cachedParsedSettings = {};
+        return {};
+    }
 
     const rawSettings = toRecord(root[MANDALA_FRONTMATTER_SETTINGS_KEY]);
-    if (!rawSettings) return {};
+    if (!rawSettings) {
+        cachedFrontmatter = frontmatter;
+        cachedParsedSettings = {};
+        return {};
+    }
 
     const viewRaw = toRecord(rawSettings.view);
     const generalRaw = toRecord(rawSettings.general);
@@ -148,10 +175,13 @@ export const parseMandalaFrontmatterSettings = (
             generalRaw.dayPlanDateHeadingCustomTemplate;
     }
 
-    return {
+    const result = {
         ...(Object.keys(view).length > 0 ? { view } : {}),
         ...(Object.keys(general).length > 0 ? { general } : {}),
     };
+    cachedFrontmatter = frontmatter;
+    cachedParsedSettings = result;
+    return cloneFrontmatterSettings(result);
 };
 
 export const resolveEffectiveMandalaSettings = (

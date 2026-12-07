@@ -9,6 +9,7 @@ type MarkdownPreviewRuntime = {
     component: Component;
     getSourcePath: () => string | null;
     contentForNode: (nodeId: string) => Readable<string>;
+    allowPlainHeading?: () => boolean;
 };
 
 export type MarkdownPreviewSource = string;
@@ -30,6 +31,7 @@ export const createMarkdownPreviewAction = (
                 sourcePath,
                 component: runtime.component,
                 applyFormatText: true,
+                allowPlainHeading: runtime.allowPlainHeading?.() ?? false,
             });
             void Promise.resolve(renderResult).catch(() => {
                 // Keep existing behavior: rendering failure should not break subscription updates.
@@ -66,4 +68,5 @@ export const createViewMarkdownPreviewAction = (view: MandalaView) =>
         component: view,
         getSourcePath: () => view.file?.path ?? null,
         contentForNode: (nodeId: string) => contentStore(view, nodeId),
+        allowPlainHeading: () => view.canUseDayPlanPlainHeadingPreview(),
     });

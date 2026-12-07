@@ -94,16 +94,21 @@ export const enterThreeByThreeSubgrid = (view: MandalaView, nodeId: string) => {
                 type: 'document/mandala/ensure-core-theme',
                 payload: { theme: nextTheme },
             });
-        ensureChildrenForSection(view, nextTheme);
-        if (
-            !applyDayPlanToCore(
-                view,
-                currentTheme,
-                nextTheme,
-                dayPlanResolution.nextDate ?? undefined,
+        const completeNextDay = view
+            .getSectionLookup?.()
+            .hasCompleteDayPlanDay?.(nextTheme);
+        if (completeNextDay !== true) {
+            ensureChildrenForSection(view, nextTheme);
+            if (
+                !applyDayPlanToCore(
+                    view,
+                    currentTheme,
+                    nextTheme,
+                    dayPlanResolution.nextDate ?? undefined,
+                )
             )
-        )
-            return;
+                return;
+        }
 
         const nextNodeId =
             view.documentStore.getValue().sections.section_id[nextTheme];
@@ -127,7 +132,11 @@ export const enterThreeByThreeSubgrid = (view: MandalaView, nodeId: string) => {
             return;
         }
 
-        ensureChildrenForSection(view, section);
+        if (
+            view.getSectionLookup?.().hasCompleteDayPlanDay?.(section) !== true
+        ) {
+            ensureChildrenForSection(view, section);
+        }
     }
 
     view.viewStore.dispatch({

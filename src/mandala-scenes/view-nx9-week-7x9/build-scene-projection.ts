@@ -44,6 +44,8 @@ export const buildNx9WeekSceneProjectionProps = ({
                 displaySnapshot,
                 interactionSnapshot,
                 activeCell,
+                layout,
+                calendarSlots,
             }),
         },
         layoutMeta: {

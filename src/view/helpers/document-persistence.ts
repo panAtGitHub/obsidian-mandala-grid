@@ -173,7 +173,9 @@ export class DocumentPersistence {
         await this.app.vault.process(file, (markdown) =>
             prepared && markdown === prepared.before
                 ? prepared.after
-                : patchSectionContents(markdown, edits),
+                : patchSectionContents(markdown, edits, {
+                      dayPlanDays: prepared?.dayPlanDays,
+                  }),
         );
         this.persistSnapshotErrorKeys.delete(path);
         this.notifyCommit((listener) =>

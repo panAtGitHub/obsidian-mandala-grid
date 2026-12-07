@@ -10,6 +10,7 @@ export type SectionLookup = {
     getParent: (sectionId: string) => string | null;
     getDirectChild: (parentSection: string, slot: number) => string | null;
     hasAllDirectSlots: (parentSection: string) => boolean;
+    hasCompleteDayPlanDay?: (daySection: string) => boolean;
     getContent: (sectionId: string) => string | null;
 };
 

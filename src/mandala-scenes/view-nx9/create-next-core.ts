@@ -61,6 +61,7 @@ export const createNextNx9Core = (
         rowsPerPage: view.getCurrentNx9RowsPerPage(),
         activeSection: nextCoreSection,
         coreSectionMax,
+        dayPlanDays: view.getCurrentDayPlanDays?.(),
     });
     const nextCell = resolveFallbackCell(
         nextCoreSection,

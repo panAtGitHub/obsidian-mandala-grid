@@ -70,6 +70,26 @@ describe('MandalaSourceRuntime', () => {
         ).toEqual(['1', '1.1', '1.2']);
     });
 
+    it('validates a lazy annual day without building the full index', () => {
+        const source = Array.from({ length: 3 }, (_, day) =>
+            [
+                day + 1,
+                ...Array.from(
+                    { length: 8 },
+                    (_, slot) => `${day + 1}.${slot + 1}`,
+                ),
+            ]
+                .map((section) => `<!--section: ${section}-->`)
+                .join('\n'),
+        ).join('\n');
+        const runtime = new MandalaSourceRuntime(source, 0, 3);
+
+        expect(runtime.hasCompleteDayPlanDay('2')).toBe(true);
+        expect(runtime.builtIndex).toBeNull();
+        expect(runtime.hasCompleteDayPlanDay('3')).toBe(true);
+        expect(runtime.builtIndex).toBeNull();
+    });
+
     it('patches multiple sections by descending source offsets and reindexes once', () => {
         const runtime = new MandalaSourceRuntime(
             [

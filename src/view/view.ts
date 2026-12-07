@@ -147,7 +147,10 @@ import {
 import { buildThreeByThreeSectionIds } from 'src/mandala-document/runtime/working-set';
 import { ensureChildrenForSection } from 'src/mandala-interaction/helpers/ensure-node-for-section';
 import { applyDayPlanToCore } from 'src/mandala-display/logic/apply-day-plan-to-core';
-import { type SectionContentEdit } from 'src/mandala-document/runtime/patch-section-contents';
+import {
+    patchSectionContents,
+    type SectionContentEdit,
+} from 'src/mandala-document/runtime/patch-section-contents';
 import type { PreparedSectionSave } from 'src/view/helpers/persist-snapshot-queue';
 import {
     reconcileStructuralMutation,
@@ -403,6 +406,14 @@ export class MandalaView extends TextFileView {
             this.getEffectiveMandalaSettings().general.dayPlanEnabled &&
             profile?.kind === 'day-plan' &&
             profile.dayPlan?.enabled === true
+        );
+    }
+
+    canUseDayPlanPlainHeadingPreview() {
+        return (
+            resolveMandalaProfile(
+                this.documentStore.getValue().file.frontmatter,
+            )?.kind === 'day-plan'
         );
     }
 
@@ -687,6 +698,9 @@ export class MandalaView extends TextFileView {
             [themes[1], comparison.rightDate],
         ]);
         for (const [theme, date] of datesByTheme) {
+            if (this.getSectionLookup().hasCompleteDayPlanDay?.(theme)) {
+                continue;
+            }
             if (!this.getSectionLookup().hasAllDirectSlots(theme)) {
                 ensureChildrenForSection(this, theme);
             }
@@ -983,9 +997,19 @@ export class MandalaView extends TextFileView {
                         this.getEffectiveMandalaSettings().general.weekStart,
                     ),
                 });
+                const weekLayout = getMandalaWeekPlanLayout(
+                    this.viewStore.getValue(),
+                );
+                const calendarSlots = getMandalaWeekCalendarSlots(
+                    this.viewStore.getValue(),
+                );
                 const weekSectionIds = weekContext.rows.flatMap((row) =>
                     row.coreSection
-                        ? buildThreeByThreeSectionIds(row.coreSection)
+                        ? buildThreeByThreeSectionIds(row.coreSection).filter(
+                              (_, index) =>
+                                  weekLayout !== 'calendar' ||
+                                  calendarSlots.includes(index),
+                          )
                         : [],
                 );
                 this.materializeSections(
@@ -1191,6 +1215,13 @@ export class MandalaView extends TextFileView {
         return getCurrentNx9RowsPerPageFromRuntimeState(this, settings);
     }
 
+    getCurrentDayPlanDays() {
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        return dayPlan?.year ? daysInYear(dayPlan.year) : undefined;
+    }
+
     setCurrentNx9RowsPerPage(rowsPerPage: number) {
         setCurrentNx9RowsPerPageFromRuntimeState(this, rowsPerPage);
         if (this.mandalaMode === 'nx9' && !this.isWeekPlanVariant()) {
@@ -1214,6 +1245,7 @@ export class MandalaView extends TextFileView {
             coreSectionMax:
                 this.getEffectiveMandalaSettings().view.coreSectionMax,
             sectionLookup: this.getSectionLookup(),
+            dayPlanDays: this.getCurrentDayPlanDays(),
         });
         const targetPage =
             direction === 'prev'
@@ -1724,7 +1756,14 @@ export class MandalaView extends TextFileView {
             this.pendingEphemeralState = state;
             return;
         }
-        if (typeof (state as { subpath?: string }).subpath === 'string') {
+        const dayPlanSection = this.getEphemeralDayPlanSection(state);
+        if (dayPlanSection) {
+            void this.handleSectionJump(dayPlanSection).finally(() => {
+                this.hasPendingExplicitJump = false;
+            });
+        } else if (
+            typeof (state as { subpath?: string }).subpath === 'string'
+        ) {
             void this.handleSubpathJump(
                 (state as { subpath: string }).subpath,
             ).finally(() => {
@@ -1793,15 +1832,19 @@ export class MandalaView extends TextFileView {
             );
         }
         const dayPlan = resolveMandalaProfile(state.file.frontmatter)?.dayPlan;
-        const missingDayPlanSections = dayPlan
-            ? getMissingDayPlanCoreSections(
-                  mode === 'structural'
-                      ? Object.keys(state.sections.section_id)
-                      : this.sourceRuntime?.index.rootIds ??
-                            Object.keys(state.sections.section_id),
-                  dayPlan.year,
-              )
-            : [];
+        const dayPlanDays = dayPlan?.year
+            ? daysInYear(dayPlan.year)
+            : undefined;
+        const missingDayPlanSections =
+            dayPlan && (mode === 'structural' || !dayPlanDays)
+                ? getMissingDayPlanCoreSections(
+                      mode === 'structural'
+                          ? Object.keys(state.sections.section_id)
+                          : this.sourceRuntime?.index.rootIds ??
+                                Object.keys(state.sections.section_id),
+                      dayPlan.year,
+                  )
+                : [];
         if (missingDayPlanSections.length > 0) {
             this.preserveBlockedState(state, options.recoveryEdits);
             const firstMissingSection = missingDayPlanSections[0] ?? '?';
@@ -1830,12 +1873,10 @@ export class MandalaView extends TextFileView {
             try {
                 const currentBody = extractFrontmatter(this.data).body;
                 const runtime =
-                    this.sourceRuntime ?? new MandalaSourceRuntime(currentBody);
+                    this.sourceRuntime ??
+                    new MandalaSourceRuntime(currentBody, 0, dayPlanDays ?? 0);
                 if (runtime.source !== currentBody)
                     runtime.replaceSourceFromExternal(currentBody);
-                if (!runtime.index.diagnostics.valid)
-                    throw new Error('无法安全识别 section');
-                const idsBefore = runtime.index.sourceOrderedIds.join('|');
                 sectionEdits = changedSections.map((sectionId) => {
                     const nodeId = state.sections.section_id[sectionId];
                     const after = nodeId
@@ -1846,24 +1887,43 @@ export class MandalaView extends TextFileView {
                         throw new Error('未找到待保存的 section');
                     return { sectionId, before, after };
                 });
-                const result = runtime.replaceSectionContents(
-                    sectionEdits.map(({ sectionId, after }) => ({
-                        sectionId,
-                        content: after,
-                    })),
-                );
-                if (
-                    !result ||
-                    result.index.sourceOrderedIds.join('|') !== idsBefore
-                )
-                    throw new Error('无法安全更新 section');
-                body = result.source;
+                let changedSectionCount = sectionEdits.length;
+                let sourceSize = currentBody.length;
+                let bytesDelta = 0;
+                if (dayPlanDays && runtime.builtIndex === null) {
+                    body = patchSectionContents(currentBody, sectionEdits, {
+                        dayPlanDays,
+                    });
+                    sourceSize = body.length;
+                    bytesDelta =
+                        new TextEncoder().encode(body).length -
+                        new TextEncoder().encode(currentBody).length;
+                } else {
+                    if (!runtime.index.diagnostics.valid)
+                        throw new Error('无法安全识别 section');
+                    const idsBefore = runtime.index.sourceOrderedIds.join('|');
+                    const result = runtime.replaceSectionContents(
+                        sectionEdits.map(({ sectionId, after }) => ({
+                            sectionId,
+                            content: after,
+                        })),
+                    );
+                    if (
+                        !result ||
+                        result.index.sourceOrderedIds.join('|') !== idsBefore
+                    )
+                        throw new Error('无法安全更新 section');
+                    body = result.source;
+                    changedSectionCount = result.changedSections.length;
+                    sourceSize = result.source.length;
+                    bytesDelta = result.bytesDelta;
+                }
                 contentPatched = true;
                 this.lastSaveBlockedNoticeKey = null;
                 this.recordPerfEvent('document.source-patch', {
-                    changed_section_count: result.changedSections.length,
-                    source_size: result.source.length,
-                    bytes_delta: result.bytesDelta,
+                    changed_section_count: changedSectionCount,
+                    source_size: sourceSize,
+                    bytes_delta: bytesDelta,
                     patch_ms: Number(
                         (performance.now() - patchStartedMs).toFixed(2),
                     ),
@@ -1965,7 +2025,11 @@ export class MandalaView extends TextFileView {
                         dayPlan &&
                         state.file.frontmatter ===
                             extractFrontmatter(previousData).frontmatter
-                            ? { before: previousData, after: data }
+                            ? {
+                                  before: previousData,
+                                  after: data,
+                                  dayPlanDays,
+                              }
                             : undefined;
                     this.queueSectionEdits(persistPath, sectionEdits, prepared);
                 } else {
@@ -2523,6 +2587,14 @@ export class MandalaView extends TextFileView {
 
     private resolvePendingExplicitTarget() {
         const state = this.pendingEphemeralState;
+        const dayPlanSection = this.getEphemeralDayPlanSection(state);
+        if (
+            dayPlanSection &&
+            this.canUseDayPlanPlainHeadingPreview() &&
+            this.sourceRuntime?.has(dayPlanSection)
+        ) {
+            return dayPlanSection;
+        }
         const line = getEphemeralStateLine(state);
         if (!this.sourceRuntime || line === null) {
             return null;
@@ -2665,13 +2737,18 @@ export class MandalaView extends TextFileView {
             return false;
         }
         closeNodeEditor(this);
-        this.focusMandalaSection(navigation.targetSection, side);
+        this.focusMandalaSection(
+            navigation.targetSection,
+            side,
+            this.canUseDayPlanPlainHeadingPreview(),
+        );
         return true;
     }
 
     private focusMandalaSection(
         targetSection: string,
         comparisonSide?: DayPlanComparisonSide,
+        immediate = false,
     ) {
         this.cancelFocusMandalaSection();
 
@@ -2754,7 +2831,7 @@ export class MandalaView extends TextFileView {
             this.recordPerfEvent('view.focus-section', focusPerfPayload);
         };
 
-        if (comparisonSide) {
+        if (comparisonSide || immediate) {
             // Finish a pane's jump before a second click can cancel the timer.
             run(0);
         } else {
@@ -2771,11 +2848,24 @@ export class MandalaView extends TextFileView {
 
     private isExplicitJumpState(state: unknown): boolean {
         if (!state || typeof state !== 'object') return false;
-        const maybeState = state as { subpath?: unknown; line?: unknown };
+        const maybeState = state as {
+            subpath?: unknown;
+            line?: unknown;
+            dayPlanSection?: unknown;
+        };
         return (
             typeof maybeState.subpath === 'string' ||
-            typeof maybeState.line === 'number'
+            typeof maybeState.line === 'number' ||
+            typeof maybeState.dayPlanSection === 'string'
         );
+    }
+
+    private getEphemeralDayPlanSection(state: unknown): string | null {
+        if (!state || typeof state !== 'object') return null;
+        const section = (state as { dayPlanSection?: unknown }).dayPlanSection;
+        return typeof section === 'string' && /^\d+(?:\.[1-8])?$/u.test(section)
+            ? section
+            : null;
     }
 
     private cancelFocusMandalaSection() {
@@ -2903,6 +2993,22 @@ export class MandalaView extends TextFileView {
 
     private async handleLineJump(line: number) {
         const nodeId = this.getNodeIdByLine(line);
+        if (!nodeId || !this.isNodeAlive(nodeId)) return;
+        this.updateSubgridThemeForNode(nodeId);
+        await selectCard(this, nodeId);
+    }
+
+    private async handleSectionJump(section: string) {
+        if (!this.getSectionLookup().has(section)) return;
+        if (this.isWorkingSetProjection) {
+            const center = section.split('.')[0] ?? section;
+            this.materializeSections(
+                buildThreeByThreeSectionIds(center).concat(section),
+                center,
+            );
+        }
+        const nodeId =
+            this.documentStore.getValue().sections.section_id[section] ?? null;
         if (!nodeId || !this.isNodeAlive(nodeId)) return;
         this.updateSubgridThemeForNode(nodeId);
         await selectCard(this, nodeId);

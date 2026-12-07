@@ -116,6 +116,7 @@
     export let activeCoreSection: string | null = null;
     export let activeCell: { row: number; col: number; page?: number } | null =
         null;
+    export let dayPlanDays: number | undefined;
 
     const resolveHotPages = (page: number, totalPages: number) =>
         [page - 1, page, page + 1].filter(
@@ -136,6 +137,7 @@
         rowsPerPage,
         activeSection: activeCoreSection,
         sectionLookup,
+        dayPlanDays,
     });
     $: nx9Context = contextRuntime.resolvePageContext({
         structureContext,

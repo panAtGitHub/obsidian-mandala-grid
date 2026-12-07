@@ -17,9 +17,14 @@ export const consumePendingEphemeralState = (
     pendingState: unknown,
     consumedState: unknown,
 ): PendingEphemeralStateConsumption => {
+    const hasDayPlanSection =
+        pendingState &&
+        typeof pendingState === 'object' &&
+        typeof (pendingState as { dayPlanSection?: unknown }).dayPlanSection ===
+            'string';
     if (
         pendingState !== consumedState ||
-        getEphemeralStateLine(pendingState) === null
+        (getEphemeralStateLine(pendingState) === null && !hasDayPlanSection)
     ) {
         return { consumed: false, nextState: pendingState };
     }
@@ -28,6 +33,7 @@ export const consumePendingEphemeralState = (
         ...(pendingState as Record<string, unknown>),
     };
     delete remainingState.line;
+    delete remainingState.dayPlanSection;
 
     return {
         consumed: true,

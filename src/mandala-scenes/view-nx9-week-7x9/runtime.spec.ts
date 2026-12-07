@@ -138,4 +138,21 @@ describe('nx9-week-runtime', () => {
 
         expect(revisited).not.toBe(first);
     });
+
+    it('builds only selected calendar rows when the calendar layout is active', () => {
+        const runtime = createNx9WeekRuntime();
+        const cells = runtime.resolveCells({
+            weekContext,
+            sectionIdMap,
+            gridStyle,
+            displaySnapshot,
+            interactionSnapshot: createInteraction(),
+            activeCell: null,
+            layout: 'calendar',
+            calendarSlots: [2, 4],
+        });
+
+        expect(cells).toHaveLength(14);
+        expect(cells.every((cell) => [2, 4].includes(cell.col))).toBe(true);
+    });
 });

@@ -34,7 +34,8 @@ export type Nx9WeekCellDescriptorExtra = WeekPlanBaseCell & {
     isRightEdge: boolean;
 };
 
-export type Nx9WeekCellDescriptorList = SceneCardCellDescriptorList<Nx9WeekCellDescriptorExtra>;
+export type Nx9WeekCellDescriptorList =
+    SceneCardCellDescriptorList<Nx9WeekCellDescriptorExtra>;
 
 const buildNx9WeekCellDescriptors = ({
     rows,
@@ -43,6 +44,7 @@ const buildNx9WeekCellDescriptors = ({
     sectionColors,
     sectionColorOpacity,
     backgroundMode,
+    visibleCalendarSlots,
 }: {
     rows: WeekPlanRow[];
     sectionIdMap: Record<string, string | undefined>;
@@ -50,36 +52,43 @@ const buildNx9WeekCellDescriptors = ({
     sectionColors: Record<string, string>;
     sectionColorOpacity: number;
     backgroundMode: string;
+    visibleCalendarSlots?: number[] | null;
 }): Nx9WeekCellDescriptorList =>
-    buildWeekPlanBaseCells({ rows, sectionIdMap }).map((cell) => ({
-        seed: createSceneCardCellSeed({
-            key: `${cell.row}:${cell.col}`,
-            section: cell.section ?? `${cell.row}:${cell.col}`,
-            nodeId: cell.nodeId,
-            contentEnabled: true,
-            sectionColorContext: cell.section
-                ? {
-                      backgroundMode,
-                      sectionColorsBySection: sectionColors,
-                      sectionColorOpacity,
-                  }
-                : null,
-            displayPolicy: gridStyle.cellDisplayPolicy,
-        }),
-        extra: {
-            row: cell.row,
-            col: cell.col,
-            section: cell.section,
-            nodeId: cell.nodeId,
-            isPlaceholder: cell.isPlaceholder,
-            isCenterColumn: cell.isCenterColumn,
-            emptyLabel: cell.emptyLabel,
-            isTopEdge: cell.row === 0,
-            isBottomEdge: cell.row === 6,
-            isLeftEdge: cell.col === 0,
-            isRightEdge: cell.col === 8,
-        },
-    }));
+    buildWeekPlanBaseCells({ rows, sectionIdMap })
+        .filter(
+            (cell) =>
+                !visibleCalendarSlots ||
+                visibleCalendarSlots.includes(cell.col),
+        )
+        .map((cell) => ({
+            seed: createSceneCardCellSeed({
+                key: `${cell.row}:${cell.col}`,
+                section: cell.section ?? `${cell.row}:${cell.col}`,
+                nodeId: cell.nodeId,
+                contentEnabled: true,
+                sectionColorContext: cell.section
+                    ? {
+                          backgroundMode,
+                          sectionColorsBySection: sectionColors,
+                          sectionColorOpacity,
+                      }
+                    : null,
+                displayPolicy: gridStyle.cellDisplayPolicy,
+            }),
+            extra: {
+                row: cell.row,
+                col: cell.col,
+                section: cell.section,
+                nodeId: cell.nodeId,
+                isPlaceholder: cell.isPlaceholder,
+                isCenterColumn: cell.isCenterColumn,
+                emptyLabel: cell.emptyLabel,
+                isTopEdge: cell.row === 0,
+                isBottomEdge: cell.row === 6,
+                isLeftEdge: cell.col === 0,
+                isRightEdge: cell.col === 8,
+            },
+        }));
 
 export const buildNx9WeekCellsFromDescriptors = ({
     descriptors,
@@ -103,7 +112,8 @@ export const buildNx9WeekCellsFromDescriptors = ({
             normalizedPage === 0 &&
             activeCell.row === cell.row &&
             activeCell.col === cell.col,
-        isActiveNode: !activeCell && !!cell.nodeId && cell.nodeId === activeNodeId,
+        isActiveNode:
+            !activeCell && !!cell.nodeId && cell.nodeId === activeNodeId,
     }));
 };
 

@@ -150,6 +150,7 @@ export const editCommands = () => {
                         coreSectionMax:
                             view.getEffectiveMandalaSettings().view
                                 .coreSectionMax,
+                        dayPlanDays: view.getCurrentDayPlanDays?.(),
                     });
                     const section = context.sectionForCell(
                         view.mandalaActiveCellNx9.row,

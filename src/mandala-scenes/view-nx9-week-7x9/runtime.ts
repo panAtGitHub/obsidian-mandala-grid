@@ -14,6 +14,7 @@ import {
     createBoundedCache,
     createObjectIdentityKeyResolver,
 } from 'src/shared/helpers/bounded-cache';
+import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 
 type WeekActiveCell = { row: number; col: number; page?: number } | null;
 
@@ -190,17 +191,20 @@ export const createNx9WeekRuntime = () => {
         sectionIdMap,
         gridStyle,
         displaySnapshot,
+        visibleCalendarSlots,
     }: {
         weekContext: WeekPlanContext;
         sectionIdMap: Record<string, string | undefined>;
         gridStyle: ResolvedGridStyle;
         displaySnapshot: SceneDisplaySnapshot;
+        visibleCalendarSlots: number[] | null;
     }) =>
         [
             resolveObjectKey(weekContext.rows),
             resolveObjectKey(sectionIdMap),
             gridStyle.cacheKey,
             resolveObjectKey(displaySnapshot),
+            visibleCalendarSlots?.join(',') ?? 'all',
         ].join('|');
 
     const resolveInteractionKey = (interaction: Nx9WeekInteractionSnapshot) =>
@@ -219,17 +223,24 @@ export const createNx9WeekRuntime = () => {
         sectionIdMap,
         gridStyle,
         displaySnapshot,
+        layout,
+        calendarSlots,
     }: {
         weekContext: WeekPlanContext;
         sectionIdMap: Record<string, string | undefined>;
         gridStyle: ResolvedGridStyle;
         displaySnapshot: SceneDisplaySnapshot;
+        layout?: WeekPlanLayout;
+        calendarSlots?: number[];
     }) => {
+        const visibleCalendarSlots =
+            layout === 'calendar' ? calendarSlots ?? [] : null;
         const key = resolveStaticKey({
             weekContext,
             sectionIdMap,
             gridStyle,
             displaySnapshot,
+            visibleCalendarSlots,
         });
         const cached = staticCache.get(key);
         if (cached) {
@@ -243,6 +254,7 @@ export const createNx9WeekRuntime = () => {
             sectionColors: displaySnapshot.sectionColors,
             sectionColorOpacity: displaySnapshot.sectionColorOpacity,
             backgroundMode: displaySnapshot.backgroundMode,
+            visibleCalendarSlots,
         });
         const indexes = buildIndexes(descriptors);
         const entry: WeekStaticCacheEntry = {
@@ -260,6 +272,8 @@ export const createNx9WeekRuntime = () => {
         displaySnapshot,
         interactionSnapshot,
         activeCell,
+        layout,
+        calendarSlots,
     }: {
         weekContext: WeekPlanContext;
         sectionIdMap: Record<string, string | undefined>;
@@ -267,12 +281,16 @@ export const createNx9WeekRuntime = () => {
         displaySnapshot: SceneDisplaySnapshot;
         interactionSnapshot: SceneCardInteractionSnapshot;
         activeCell: WeekActiveCell;
+        layout?: WeekPlanLayout;
+        calendarSlots?: number[];
     }) => {
         const staticEntry = resolveStaticEntry({
             weekContext,
             sectionIdMap,
             gridStyle,
             displaySnapshot,
+            layout,
+            calendarSlots,
         });
         const interaction = buildInteractionSnapshot({
             interactionSnapshot,

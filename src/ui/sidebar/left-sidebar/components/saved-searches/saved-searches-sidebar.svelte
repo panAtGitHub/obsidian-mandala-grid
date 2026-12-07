@@ -71,6 +71,13 @@
     type SidebarSearchResult = NodeSearchResult &
         SidebarItemContent & { section: string; nodeId: string };
     let sidebarResults: SidebarSearchResult[] = [];
+    const sidebarContentCache: Record<
+        string,
+        { content: string; parsed: SidebarItemContent }
+    > = Object.create(null) as Record<
+        string,
+        { content: string; parsed: SidebarItemContent }
+    >;
 
     $: searches = $savedSearchState.searches;
     $: selectedSearch =
@@ -88,26 +95,44 @@
             payload: { key: getSavedSearchKey(selectedSearch.query) },
         });
     }
-    $: results =
-        $sidebarMode === 'search' && selectedSearch
-            ? Array.from(
-                  view.documentSearch
-                      .searchSaved(selectedSearch.query, selectedSearch.match)
-                      .values(),
-              ).sort((a, b) => {
-                  const order = compareSectionIds(
-                      a.item.sectionId,
-                      b.item.sectionId,
-                  );
-                  return selectedSearch?.sort === 'desc' ? -order : order;
-              })
-            : [];
-    $: sidebarResults = results.map((result) => ({
-        ...result,
-        section: result.item.sectionId,
-        nodeId: result.item.nodeId,
-        ...parseSidebarItemContent(result.item.content),
-    }));
+    $: results = (() => {
+        if ($sidebarMode !== 'search' || !selectedSearch) return [];
+        const next = Array.from(
+            view.documentSearch
+                .searchSaved(selectedSearch.query, selectedSearch.match)
+                .values(),
+        );
+        if (!view.canUseDayPlanPlainHeadingPreview()) {
+            next.sort((a, b) => {
+                const order = compareSectionIds(
+                    a.item.sectionId,
+                    b.item.sectionId,
+                );
+                return selectedSearch?.sort === 'desc' ? -order : order;
+            });
+        } else if (selectedSearch.sort === 'desc') {
+            next.reverse();
+        }
+        return next;
+    })();
+    $: sidebarResults = results.map((result) => {
+        const section = result.item.sectionId;
+        const cached = sidebarContentCache[section];
+        const parsed =
+            cached?.content === result.item.content
+                ? cached.parsed
+                : parseSidebarItemContent(result.item.content);
+        sidebarContentCache[section] = {
+            content: result.item.content,
+            parsed,
+        };
+        return {
+            ...result,
+            section,
+            nodeId: result.item.nodeId,
+            ...parsed,
+        };
+    });
 
     const selectSearch = (search: SavedSearch) => {
         cancelPendingMobileReturn();

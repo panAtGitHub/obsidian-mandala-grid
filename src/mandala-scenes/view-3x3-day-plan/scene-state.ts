@@ -59,12 +59,18 @@ export const syncThreeByThreeDayPlanSceneState = ({
     ) {
         const date = dateFromDayOfYear(dayPlan.year, Number(subgridTheme));
         if (date.startsWith(`${dayPlan.year}-`)) {
-            const hasSlots = Array.from({ length: 8 }, (_, index) => {
-                const section = `${subgridTheme}.${index + 1}`;
-                return sectionToNodeId[section] || sectionLookup?.has(section);
-            }).every(Boolean);
-            if (!hasSlots) ensureChildrenForSection(view, subgridTheme);
-            applyDayPlanToCore(view, subgridTheme, subgridTheme, date);
+            const completeDay =
+                sectionLookup?.hasCompleteDayPlanDay?.(subgridTheme);
+            if (completeDay !== true) {
+                const hasSlots = Array.from({ length: 8 }, (_, index) => {
+                    const section = `${subgridTheme}.${index + 1}`;
+                    return (
+                        sectionToNodeId[section] || sectionLookup?.has(section)
+                    );
+                }).every(Boolean);
+                if (!hasSlots) ensureChildrenForSection(view, subgridTheme);
+                applyDayPlanToCore(view, subgridTheme, subgridTheme, date);
+            }
         }
     }
 

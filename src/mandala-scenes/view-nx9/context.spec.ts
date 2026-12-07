@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     buildNx9PageRows,
     buildNx9Rows,
@@ -70,6 +70,42 @@ describe('nx9/context', () => {
 
         expect(context.coreSections).toEqual(['1', '2', '3']);
         expect(context.effectiveCoreSections).toEqual(['1', '2']);
+    });
+
+    it('uses fixed annual day rows without scanning section content', () => {
+        const getSectionIds = vi.fn(() => {
+            throw new Error('annual day-plan path must not scan section ids');
+        });
+        const getContent = vi.fn(() => {
+            throw new Error(
+                'annual day-plan path must not read section content',
+            );
+        });
+        const lookup = {
+            getSectionIds,
+            getContent,
+            getRootSections: vi.fn(() => {
+                throw new Error('annual day-plan path must not read roots');
+            }),
+        } as never;
+
+        const context = resolveNx9Context({
+            sectionIdMap: {},
+            documentContent: {},
+            rowsPerPage: 7,
+            activeSection: '365.8',
+            sectionLookup: lookup,
+            dayPlanDays: 365,
+        });
+
+        expect(context.coreSections).toHaveLength(365);
+        expect(context.effectiveCoreSections).toHaveLength(365);
+        expect(context.posForSection('365')).not.toBeNull();
+        expect(context.isGhostCreateCell(0, 0, context.totalPages - 1)).toBe(
+            false,
+        );
+        expect(getSectionIds).not.toHaveBeenCalled();
+        expect(getContent).not.toHaveBeenCalled();
     });
 
     it('builds real rows plus a single ghost row and pads the last page', () => {

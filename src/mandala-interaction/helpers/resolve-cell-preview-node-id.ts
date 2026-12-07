@@ -3,6 +3,10 @@ import { getSectionCore } from 'src/mandala-display/logic/mandala-topology';
 import { resolveNx9Context } from 'src/mandala-scenes/view-nx9/context';
 import { sectionAtCell9x9 } from 'src/mandala-display/logic/mandala-grid';
 import { resolveWeekPlanContext } from 'src/mandala-display/logic/week-plan-context';
+import {
+    daysInYear,
+    parseDayPlanFrontmatter,
+} from 'src/mandala-display/logic/day-plan';
 import type { Content } from 'src/mandala-document/state/document-state-type';
 import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 
@@ -79,6 +83,10 @@ export const resolveCellPreviewNodeId = (
             rowsPerPage: nx9RowsPerPage,
             activeSection: activeNodeSection,
             activeCell: activeCellNx9,
+            dayPlanDays: (() => {
+                const dayPlan = parseDayPlanFrontmatter(frontmatter);
+                return dayPlan?.year ? daysInYear(dayPlan.year) : undefined;
+            })(),
         });
         const section = context.sectionForCell(
             activeCellNx9.row,

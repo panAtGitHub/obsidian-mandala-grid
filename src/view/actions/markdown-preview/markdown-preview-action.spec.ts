@@ -44,4 +44,24 @@ describe('markdown-preview-action', () => {
             expect.objectContaining({ content: 'next committed' }),
         );
     });
+
+    it('passes the day-plan heading fast path decision to the renderer', () => {
+        const content = writable('### 深度工作');
+        const runtime = {
+            app: {} as never,
+            component: {} as never,
+            getSourcePath: () => 'mock.md',
+            contentForNode: vi.fn(() => content),
+            allowPlainHeading: () => true,
+        };
+
+        createMarkdownPreviewAction(runtime)({} as HTMLElement, 'node-1');
+
+        expect(mocks.renderMarkdownContent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                allowPlainHeading: true,
+                content: '### 深度工作',
+            }),
+        );
+    });
 });

@@ -44,6 +44,7 @@ export const tryMandalaNx9Navigation = (
         activeSection,
         coreSectionMax: view.getEffectiveMandalaSettings().view.coreSectionMax,
         sectionLookup: view.getSectionLookup?.(),
+        dayPlanDays: view.getCurrentDayPlanDays?.(),
     });
     const context = runtime.resolvePageContext({
         structureContext,

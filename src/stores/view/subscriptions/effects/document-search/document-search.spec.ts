@@ -91,4 +91,35 @@ describe('DocumentSearch', () => {
         expect(search.searchSaved('⭕️')).toEqual(new Map());
         expect(Array.from(search.searchSaved('✅').keys())).toEqual(['1', '2']);
     });
+
+    it('does not build a full collection for a committed edit before search is used', () => {
+        const runtime = new MandalaSourceRuntime(
+            '<!--section: 1-->old\n<!--section: 2-->other',
+        );
+        const nodeOne = runtime.getNodeId('1') ?? '';
+        const documentState = {
+            sections: {
+                section_id: { '1': nodeOne },
+                id_section: { [nodeOne]: '1' },
+            },
+            document: { content: { [nodeOne]: { content: 'new' } } },
+            meta: { mandalaV2: { contentRevision: 1 } },
+        };
+        const getSourceSectionIds = vi.fn(() => {
+            throw new Error('collection should remain lazy');
+        });
+        const view = {
+            documentStore: { getValue: () => documentState },
+            viewStore: { getValue: () => ({ search: { fuzzySearch: false } }) },
+            getSectionLookup: () => runtime.lookup,
+            getSourceSectionIds,
+        };
+
+        const search = new DocumentSearch(view as never);
+        search.applyCommittedEdits([
+            { sectionId: '1', before: 'old', after: 'new' },
+        ]);
+
+        expect(getSourceSectionIds).not.toHaveBeenCalled();
+    });
 });

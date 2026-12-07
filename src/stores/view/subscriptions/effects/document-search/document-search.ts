@@ -112,12 +112,16 @@ export class DocumentSearch {
             ignoreLocation: true,
         });
 
-    private ensureCollection = () => {
+    private ensureLiveCollection = () => {
         const documentState = this.view.documentStore.getValue();
         if (!this.collectionInitialized) {
             this.buildCollectionFromDocument(documentState, this.collection);
             this.collectionInitialized = true;
         }
+    };
+
+    private ensureCommittedCollection = () => {
+        const documentState = this.view.documentStore.getValue();
         if (!this.committedCollectionInitialized) {
             this.buildCollectionFromDocument(
                 documentState,
@@ -128,7 +132,7 @@ export class DocumentSearch {
     };
 
     private ensureFuse = (fuzzySearch: boolean) => {
-        this.ensureCollection();
+        this.ensureLiveCollection();
         const existing = this.fuses.get(fuzzySearch);
         if (existing) {
             this.fuse = existing;
@@ -140,7 +144,7 @@ export class DocumentSearch {
     };
 
     private ensureCommittedFuse = (fuzzySearch: boolean) => {
-        this.ensureCollection();
+        this.ensureCommittedCollection();
         const existing = this.committedFuses.get(fuzzySearch);
         if (existing) return existing;
         const fuse = this.createFuse(
@@ -275,7 +279,6 @@ export class DocumentSearch {
 
     applyCommittedEdits = (edits: SectionContentEdit[]) => {
         if (edits.length === 0) return;
-        this.ensureCollection();
         const documentState = this.view.documentStore.getValue();
         for (const edit of edits) {
             const nodeId =
@@ -291,15 +294,26 @@ export class DocumentSearch {
                 nodeId,
                 content: edit.after,
             };
-            this.collection.set(edit.sectionId, item);
-            this.committedCollection.set(edit.sectionId, item);
+            if (this.collectionInitialized) {
+                this.collection.set(edit.sectionId, item);
+            }
+            if (this.committedCollectionInitialized) {
+                this.committedCollection.set(edit.sectionId, item);
+            }
         }
-        this.updateFuseCollection();
-        const committedCollection = [...this.committedCollection.values()];
-        for (const fuse of this.committedFuses.values())
-            fuse.setCollection(committedCollection);
-        for (const edit of edits) this.updateCachedSection(edit.sectionId);
-        this.savedSearchRevision.update((value) => value + 1);
+        if (this.collectionInitialized) this.updateFuseCollection();
+        if (this.committedCollectionInitialized) {
+            const committedCollection = [...this.committedCollection.values()];
+            for (const fuse of this.committedFuses.values())
+                fuse.setCollection(committedCollection);
+            for (const edit of edits) this.updateCachedSection(edit.sectionId);
+        }
+        if (
+            this.committedCollectionInitialized ||
+            this.cachedSearches.size > 0
+        ) {
+            this.savedSearchRevision.update((value) => value + 1);
+        }
     };
 
     applyCommittedStructure = () => {
@@ -342,7 +356,7 @@ export class DocumentSearch {
         const key = this.getCacheKey(query, fuzzySearch);
         const cached = this.cachedSearches.get(key);
         if (cached) return cached.results;
-        this.ensureCollection();
+        this.ensureCommittedCollection();
         const map = new Map<string, NodeSearchResult>();
         if (fuzzySearch) {
             for (const result of this.ensureCommittedFuse(true).search(query)) {

@@ -58,6 +58,8 @@ export const jumpCoreTheme = (
             });
         }
         if (
+            view.getSectionLookup?.().hasCompleteDayPlanDay?.(nextCore) !==
+                true &&
             !applyDayPlanToCore(
                 view,
                 core,

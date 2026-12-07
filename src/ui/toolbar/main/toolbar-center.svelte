@@ -18,6 +18,7 @@
     import { openNx9RowsPerPageModal } from 'src/obsidian/modals/nx9-rows-per-page-modal';
     import {
         getWeekIndexInPlanYear,
+        daysInYear,
         parseDayPlanFrontmatter,
     } from 'src/mandala-display/logic/day-plan';
     import {
@@ -97,10 +98,11 @@
         viewKind: $mode,
         weekPlanEnabled: $weekPlanEnabled,
     });
+    $: dayPlan = parseDayPlanFrontmatter($documentState.file.frontmatter);
     $: activeSection =
         $documentState.sections.id_section[$activeNodeId] ?? null;
     $: nx9Context =
-        $mode === 'nx9'
+        $mode === 'nx9' && sceneKey.variant !== 'week-7x9'
             ? resolveNx9Context({
                   sectionIdMap: $documentState.sections.section_id,
                   documentContent: $documentState.document.content,
@@ -109,6 +111,9 @@
                   activeCell: $activeCellNx9,
                   coreSectionMax:
                       view.getEffectiveMandalaSettings().view.coreSectionMax,
+                  dayPlanDays: dayPlan?.year
+                      ? daysInYear(dayPlan.year)
+                      : undefined,
               })
             : null;
     $: currentWeekLabel =
@@ -121,8 +126,6 @@
                   ),
               )
             : tx('本周');
-    $: dayPlan = parseDayPlanFrontmatter($documentState.file.frontmatter);
-
     const toggleMandalaMode = () => {
         view.cycleMandalaMode();
     };

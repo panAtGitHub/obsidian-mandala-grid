@@ -45,6 +45,23 @@ describe('mandala-frontmatter-settings', () => {
         expect(parsed.general?.weekStart).toBeUndefined();
     });
 
+    test('returns an isolated cached copy for repeated frontmatter', () => {
+        const frontmatter = [
+            '---',
+            'mandala_settings:',
+            '  general:',
+            '    weekPlanEnabled: false',
+            '---',
+        ].join('\n');
+
+        const first = parseMandalaFrontmatterSettings(frontmatter);
+        first.general!.weekPlanEnabled = true;
+
+        expect(parseMandalaFrontmatterSettings(frontmatter)).toEqual({
+            general: { weekPlanEnabled: false },
+        });
+    });
+
     test('resolves effective settings by merging frontmatter overrides with global defaults', () => {
         const globalSettings = DEFAULT_SETTINGS();
         globalSettings.view.coreSectionMax = 1;

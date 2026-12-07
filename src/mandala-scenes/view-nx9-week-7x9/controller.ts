@@ -107,6 +107,8 @@ export const createNx9WeekController = (): SceneController => {
                 displaySnapshot: context.displaySnapshot,
                 interactionSnapshot: context.interactionSnapshot,
                 activeCell: context.ui.nx9ActiveCell,
+                layout: context.ui.weekPlanLayout,
+                calendarSlots: context.ui.weekCalendarSlots,
             });
             const nextSceneKeyId = `${context.sceneKey.viewKind}:${context.sceneKey.variant}`;
 

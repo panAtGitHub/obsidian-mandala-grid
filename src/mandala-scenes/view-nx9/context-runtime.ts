@@ -54,12 +54,14 @@ export const createNx9ContextRuntime = ({
         activeSection,
         sectionLookup,
         coreSectionMax,
+        dayPlanDays,
     }: {
         documentSnapshot: Nx9ContextDocumentSnapshot;
         rowsPerPage: number;
         activeSection: string | null;
         sectionLookup?: SectionLookup;
         coreSectionMax?: SectionRangeLimit;
+        dayPlanDays?: number;
     }) => {
         const normalizedActiveSection =
             normalizeNx9VisibleSection(activeSection) ?? '';
@@ -70,6 +72,7 @@ export const createNx9ContextRuntime = ({
             resolveObjectKey(sectionLookup),
             rowsPerPage,
             coreSectionMax ?? 'unlimited',
+            dayPlanDays ?? 'generic',
             structureActiveSection,
         ].join('|');
         const cacheKey = [baseKey, documentSnapshot.contentRevision].join('|');
@@ -78,7 +81,7 @@ export const createNx9ContextRuntime = ({
             const shapeKey = resolveStructureShapeKey(cached);
             structureKeyByContext.set(
                 cached,
-                `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|${shapeKey}`,
+                `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|${dayPlanDays ?? 'generic'}|${shapeKey}`,
             );
             latestStructureByBaseKey.set(baseKey, cached);
             return cached;
@@ -92,9 +95,10 @@ export const createNx9ContextRuntime = ({
             activeSection,
             sectionLookup,
             coreSectionMax,
+            dayPlanDays,
         });
         const nextShapeKey = resolveStructureShapeKey(value);
-        const shapeKey = `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|${nextShapeKey}`;
+        const shapeKey = `${resolveObjectKey(documentSnapshot.sectionIdMap)}|${resolveObjectKey(sectionLookup)}|${rowsPerPage}|${coreSectionMax ?? 'unlimited'}|${dayPlanDays ?? 'generic'}|${nextShapeKey}`;
         const previous =
             stableStructures.get(shapeKey) ??
             latestStructureByBaseKey.get(baseKey);

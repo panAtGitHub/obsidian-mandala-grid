@@ -62,7 +62,7 @@ const resolveLineEnding = (source: string, range: SectionRange) => {
     return '\n';
 };
 
-const patchSectionRange = (
+export const patchSectionRange = (
     source: string,
     range: SectionRange,
     replacement: string,
@@ -332,7 +332,10 @@ export class MandalaSourceRuntime implements SectionLookup {
                 ? start + sections[i + 1].markerStart
                 : end;
             const absoluteMarkerEnd = start + markerEnd;
-            const nodeId = createStableNodeId(id, this.usedVisibleNodeIds);
+            const nodeId =
+                this.visibleSectionToNode.get(id) ??
+                createStableNodeId(id, this.usedVisibleNodeIds);
+            this.usedVisibleNodeIds.add(nodeId);
             this.visibleRanges.set(id, {
                 id,
                 markerStart: start + markerStart,
@@ -420,6 +423,11 @@ export class MandalaSourceRuntime implements SectionLookup {
         return true;
     }
 
+    hasCompleteDayPlanDay(daySection: string) {
+        if (this.currentIndex) return this.hasAllDirectSlots(daySection);
+        return this.readDay(daySection);
+    }
+
     retainNodeIds(sectionIdMap: Record<string, string>) {
         const sectionToNodeId = new Map<string, string>();
         const nodeIdToSection = new Map<string, string>();
@@ -451,7 +459,19 @@ export class MandalaSourceRuntime implements SectionLookup {
 
     replaceSourceFromExternal(source: string) {
         this.currentRevision += 1;
+        const visibleDays = this.dayPlanDays
+            ? new Set(
+                  [...this.visibleRanges.keys()].map(
+                      (sectionId) => sectionId.split('.')[0] ?? sectionId,
+                  ),
+              )
+            : null;
         this.currentSource = source;
+        if (this.dayPlanDays && !this.currentIndex) {
+            this.visibleRanges.clear();
+            for (const day of visibleDays ?? []) this.readDay(day);
+            return null;
+        }
         this.currentIndex = buildSectionIndex(source, {
             sourceRevision: this.currentRevision,
         });

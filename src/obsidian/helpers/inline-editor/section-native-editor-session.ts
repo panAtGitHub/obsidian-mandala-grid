@@ -27,6 +27,7 @@ type SectionEditSession = {
     originalSourceContent: string;
     preparedContent: string;
     generatedCellFormat?: NodeEditorInitialPlacement['generatedCellFormat'];
+    isDayPlanScene: boolean;
     bodyAnchorLine: number | null;
     cursorKey: string;
     leftSidebarState?: LeftSidebarStateSnapshot;
@@ -226,10 +227,15 @@ const switchBackToMandala = async (
     view: MandalaView,
     sourceFile: TFile,
     line: number,
+    dayPlanSection: string | null,
     leftSidebarState?: LeftSidebarStateSnapshot,
 ) => {
     setViewType(view.plugin, sourceFile.path, MANDALA_VIEW_TYPE);
-    const eState = leftSidebarState ? { line, leftSidebarState } : { line };
+    const eState = {
+        line,
+        ...(dayPlanSection ? { dayPlanSection } : {}),
+        ...(leftSidebarState ? { leftSidebarState } : {}),
+    };
     await view.leaf.openFile(sourceFile, {
         active: true,
         eState,
@@ -261,6 +267,41 @@ const writeSessionToSource = async (
             replacement,
         );
         if (!patched) throw new Error('未找到对应 section');
+        const dayPlanDays = view.getCurrentDayPlanDays?.();
+        if (dayPlanDays) {
+            const candidateBody = extractFrontmatter(patched.markdown).body;
+            const currentBody = extractFrontmatter(markdown).body;
+            const candidate = new MandalaSourceRuntime(
+                candidateBody,
+                0,
+                dayPlanDays,
+            );
+            const current = new MandalaSourceRuntime(
+                currentBody,
+                0,
+                dayPlanDays,
+            );
+            const after = candidate.getContent(session.section);
+            if (
+                current.getContent(session.section) !==
+                    session.originalSourceContent ||
+                after === null
+            ) {
+                throw new Error('无法安全识别编辑后的 section');
+            }
+            lineForJump = patched.lineForJump;
+            return patchSectionContents(
+                markdown,
+                [
+                    {
+                        sectionId: session.section,
+                        before: session.originalSourceContent,
+                        after,
+                    },
+                ],
+                { dayPlanDays },
+            );
+        }
         const candidate = new MandalaSourceRuntime(
             extractFrontmatter(patched.markdown).body,
         );
@@ -410,6 +451,7 @@ const saveSectionAndReturn = async (view: MandalaView) => {
             view,
             sourceFile,
             lineForJump,
+            session.isDayPlanScene ? session.section : null,
             session.leftSidebarState,
         );
         await cleanupSession(view, session.tempFilePath);
@@ -476,12 +518,16 @@ export const startSectionNativeEditorSession = async (
             new Notice(tx('未找到对应 section 内容，无法进入编辑。'));
             return;
         }
+        const dayPlanDays = view.getCurrentDayPlanDays?.();
         const sourceRuntime = new MandalaSourceRuntime(
             extractFrontmatter(sourceMarkdown).body,
+            0,
+            dayPlanDays ?? 0,
         );
         const originalSourceContent = sourceRuntime.getContent(section);
         if (
-            !sourceRuntime.index.diagnostics.valid ||
+            (sourceRuntime.builtIndex &&
+                !sourceRuntime.builtIndex.diagnostics.valid) ||
             originalSourceContent === null
         ) {
             new Notice(tx('无法安全识别对应 section，未打开编辑。'));
@@ -548,6 +594,7 @@ export const startSectionNativeEditorSession = async (
             originalSourceContent,
             preparedContent: initialPlacement.content,
             generatedCellFormat: initialPlacement.generatedCellFormat,
+            isDayPlanScene,
             bodyAnchorLine: nativeContent.bodyAnchorLine,
             cursorKey,
             leftSidebarState,

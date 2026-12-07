@@ -7,17 +7,22 @@ import { buildNx9SceneProjection } from 'src/mandala-scenes/view-nx9/build-scene
 import { normalizeNx9VisibleSection } from 'src/mandala-scenes/view-nx9/context';
 import { createNx9ContextRuntime } from 'src/mandala-scenes/view-nx9/context-runtime';
 import { setActiveCellNx9 } from 'src/mandala-scenes/view-nx9/set-active-cell';
+import { daysInYear } from 'src/mandala-display/logic/day-plan';
 
 const syncNx9SceneState = (
     context: SceneRootContext,
     contextRuntime: ReturnType<typeof createNx9ContextRuntime>,
 ) => {
     const section = context.idToSection[context.ui.activeNodeId ?? ''] ?? null;
+    const dayPlanDays = context.dayPlan?.year
+        ? daysInYear(context.dayPlan.year)
+        : undefined;
     const structureContext = contextRuntime.resolveStructureContext({
         documentSnapshot: context.documentSnapshot,
         rowsPerPage: context.settings.nx9RowsPerPage,
         activeSection: context.ui.activeCoreSection,
         sectionLookup: context.sectionLookup,
+        dayPlanDays,
     });
     const nx9Context = contextRuntime.resolvePageContext({
         structureContext,
@@ -102,6 +107,7 @@ export const createNx9Controller = (): SceneController => {
     let cachedActiveSection: string | null = null;
     let cachedActiveCoreSection: string | null = null;
     let cachedActiveCell: SceneRootContext['ui']['nx9ActiveCell'] | null = null;
+    let cachedDayPlanDays: number | undefined;
     let cachedSceneKeyId = '';
 
     return {
@@ -120,7 +126,11 @@ export const createNx9Controller = (): SceneController => {
                 cachedRowsPerPage === context.settings.nx9RowsPerPage &&
                 cachedActiveSection === context.ui.activeSection &&
                 cachedActiveCoreSection === context.ui.activeCoreSection &&
-                cachedActiveCell === context.ui.nx9ActiveCell
+                cachedActiveCell === context.ui.nx9ActiveCell &&
+                cachedDayPlanDays ===
+                    (context.dayPlan?.year
+                        ? daysInYear(context.dayPlan.year)
+                        : undefined)
             ) {
                 return cachedProjection;
             }
@@ -135,6 +145,9 @@ export const createNx9Controller = (): SceneController => {
                 activeSection: context.ui.activeSection,
                 activeCoreSection: context.ui.activeCoreSection,
                 activeCell: context.ui.nx9ActiveCell,
+                dayPlanDays: context.dayPlan?.year
+                    ? daysInYear(context.dayPlan.year)
+                    : undefined,
             });
             cachedSceneKeyId = nextSceneKeyId;
             cachedDocumentSnapshot = context.documentSnapshot;
@@ -146,6 +159,9 @@ export const createNx9Controller = (): SceneController => {
             cachedActiveSection = context.ui.activeSection;
             cachedActiveCoreSection = context.ui.activeCoreSection;
             cachedActiveCell = context.ui.nx9ActiveCell;
+            cachedDayPlanDays = context.dayPlan?.year
+                ? daysInYear(context.dayPlan.year)
+                : undefined;
             return cachedProjection;
         },
     };

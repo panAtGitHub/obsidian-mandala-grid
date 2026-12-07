@@ -12,7 +12,11 @@ type PendingSave =
           prepared?: PreparedSectionSave;
       };
 
-export type PreparedSectionSave = { before: string; after: string };
+export type PreparedSectionSave = {
+    before: string;
+    after: string;
+    dayPlanDays?: number;
+};
 
 type PersistSnapshotQueueOptions = {
     delayMs: number;
@@ -83,7 +87,14 @@ export class PersistSnapshotQueue {
                 last.prepared &&
                 prepared &&
                 last.prepared.after === prepared.before
-                    ? { before: last.prepared.before, after: prepared.after }
+                    ? {
+                          before: last.prepared.before,
+                          after: prepared.after,
+                          dayPlanDays:
+                              last.prepared.dayPlanDays === prepared.dayPlanDays
+                                  ? last.prepared.dayPlanDays
+                                  : undefined,
+                      }
                     : undefined;
             for (const edit of edits) {
                 const previous = last.edits.find(

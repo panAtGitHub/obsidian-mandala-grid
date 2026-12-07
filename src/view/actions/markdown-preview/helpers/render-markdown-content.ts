@@ -10,7 +10,27 @@ type RenderMarkdownContentOptions = {
     sourcePath: string;
     component: Component;
     applyFormatText?: boolean;
+    allowPlainHeading?: boolean;
     onAfterRender?: (element: HTMLElement) => void;
+};
+
+const PLAIN_HEADING_TEXT_RE = /^[^\\`*_~[\]()<>{}!|#%^\r\n]+$/u;
+
+export type PlainHeading = {
+    level: 2 | 3;
+    text: string;
+};
+
+export const parsePlainHeading = (content: string): PlainHeading | null => {
+    const normalized = content.replace(/\r\n?/gu, '\n').trim();
+    const match = normalized.match(/^(#{2,3})[ \t]+(.+?)\s*$/u);
+    if (!match) return null;
+    const text = match[2]?.trim();
+    if (!text || !PLAIN_HEADING_TEXT_RE.test(text)) return null;
+    return {
+        level: match[1]?.length === 2 ? 2 : 3,
+        text,
+    };
 };
 
 export const renderMarkdownContent = async ({
@@ -20,6 +40,7 @@ export const renderMarkdownContent = async ({
     sourcePath,
     component,
     applyFormatText = true,
+    allowPlainHeading = false,
     onAfterRender,
 }: RenderMarkdownContentOptions) => {
     element.empty();
@@ -29,7 +50,21 @@ export const renderMarkdownContent = async ({
     if (!markdown) return;
 
     rememberRenderedMarkdown(element, markdown);
-    await MarkdownRenderer.render(app, markdown, element, sourcePath, component);
+    const plainHeading = allowPlainHeading ? parsePlainHeading(content) : null;
+    if (plainHeading) {
+        const heading = element.createEl(`h${plainHeading.level}`);
+        heading.textContent = plainHeading.text;
+        markHiddenInfoElements(element);
+        onAfterRender?.(element);
+        return;
+    }
+    await MarkdownRenderer.render(
+        app,
+        markdown,
+        element,
+        sourcePath,
+        component,
+    );
     markHiddenInfoElements(element);
     onAfterRender?.(element);
 };
