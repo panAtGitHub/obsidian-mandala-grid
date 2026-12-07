@@ -59,6 +59,32 @@ describe('week-plan-context', () => {
         expect(context.posForSection('75.4')).toEqual({ row: 0, col: 4 });
     });
 
+    it.each([null, '2026-10-15'])(
+        'opens a future plan in its first week with anchor %s',
+        (anchorDate) => {
+            const context = resolveWeekPlanContext({
+                frontmatter: frontmatter.replace('year: 2026', 'year: 2027'),
+                anchorDate,
+                weekStart: 'monday',
+                today: new Date(2026, 11, 7),
+            });
+
+            expect(context.anchorDate).toBe('2027-01-01');
+            expect(
+                context.rows.flatMap((row) => row.coreSection ?? []),
+            ).toEqual(['1', '2', '3']);
+        },
+    );
+
+    it('uses the same month and day in a past plan, including leap day', () => {
+        expect(getDefaultWeekAnchorDate(new Date(2026, 11, 7), 2025)).toBe(
+            '2025-12-07',
+        );
+        expect(getDefaultWeekAnchorDate(new Date(2028, 1, 29), 2027)).toBe(
+            '2027-02-28',
+        );
+    });
+
     it('keeps cross-year rows as placeholders', () => {
         const context = resolveWeekPlanContext({
             frontmatter,

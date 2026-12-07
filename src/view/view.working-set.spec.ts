@@ -89,47 +89,62 @@ describe('view working-set transitions', () => {
         vi.useRealTimers();
     });
 
-    it('opens a complete annual plan on today before building a full index', () => {
-        vi.useFakeTimers();
-        vi.setSystemTime(new Date(2026, 11, 7));
-        Object.assign(TextFileView.prototype, { app: { scope: {} } });
-        const view = new MandalaView(new WorkspaceLeaf(), {
-            app: { workspace: { getActiveViewOfType: () => null } },
-            settings: { getValue: DEFAULT_SETTINGS },
-        } as never);
-        const source = createSyntheticMandalaSource({
-            rootCount: 365,
-            childRootCount: 365,
-            childrenPerRoot: 8,
-        });
-        const data =
-            '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n' +
-            source;
-        Object.assign(view, {
-            data,
-            restoreMandalaUiState: vi.fn(),
-            scheduleFirstRenderProbe: vi.fn(),
-            recordPerfEvent: vi.fn(),
-        });
-        const internals = view as unknown as {
-            loadDocumentToStore(): void;
-            sourceRuntime: MandalaSourceRuntime;
-        };
+    it.each([
+        { year: 2026, mode: '3x3', center: '341', visible: 9 },
+        { year: 2027, mode: 'nx9', center: '1', visible: 27 },
+    ] as const)(
+        'opens the $year plan in $mode without a full index',
+        ({ year, mode, center, visible }) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date(2026, 11, 7));
+            Object.assign(TextFileView.prototype, { app: { scope: {} } });
+            const view = new MandalaView(new WorkspaceLeaf(), {
+                app: { workspace: { getActiveViewOfType: () => null } },
+                settings: { getValue: DEFAULT_SETTINGS },
+            } as never);
+            const source = createSyntheticMandalaSource({
+                rootCount: 365,
+                childRootCount: 365,
+                childrenPerRoot: 8,
+            });
+            const data =
+                `---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: ${year}\n---\n` +
+                source;
+            Object.assign(view, {
+                data,
+                viewStore: new Store(
+                    defaultViewState(mode, false),
+                    viewReducer,
+                ),
+                restoreMandalaUiState: vi.fn(),
+                scheduleFirstRenderProbe: vi.fn(),
+                recordPerfEvent: vi.fn(),
+            });
+            const internals = view as unknown as {
+                loadDocumentToStore(): void;
+                sourceRuntime: MandalaSourceRuntime;
+            };
 
-        internals.loadDocumentToStore();
+            internals.loadDocumentToStore();
 
-        expect(view.getInitialBootstrapTarget()?.centerSection).toBe('341');
-        const state = view.documentStore.getValue();
-        expect(Object.keys(state.sections.section_id)).toHaveLength(9);
-        const nodeId = state.sections.section_id['341.8'];
-        expect(state.document.content[nodeId].content).toContain(
-            'Section 341.8',
-        );
-        expect(internals.sourceRuntime.builtIndex).toBeNull();
-        expect(internals.sourceRuntime.index.sectionToNodeId.get('341.8')).toBe(
-            nodeId,
-        );
-    });
+            expect(view.getInitialBootstrapTarget()?.centerSection).toBe(
+                center,
+            );
+            const state = view.documentStore.getValue();
+            expect(Object.keys(state.sections.section_id)).toHaveLength(
+                visible,
+            );
+            const section = `${center}.8`;
+            const nodeId = state.sections.section_id[section];
+            expect(state.document.content[nodeId].content).toContain(
+                `Section ${section}`,
+            );
+            expect(internals.sourceRuntime.builtIndex).toBeNull();
+            expect(
+                internals.sourceRuntime.index.sectionToNodeId.get(section),
+            ).toBe(nodeId);
+        },
+    );
 
     it('writes a prepared edit directly and falls back after an external edit', async () => {
         const file = Object.assign(new TFile(), { path: 'plan.md' });

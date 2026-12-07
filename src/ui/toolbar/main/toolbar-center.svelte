@@ -142,7 +142,10 @@
     };
 
     const goToThisWeek = () => {
-        setMandalaWeekAnchorDate(view, getDefaultWeekAnchorDate());
+        setMandalaWeekAnchorDate(
+            view,
+            getDefaultWeekAnchorDate(undefined, dayPlan?.year),
+        );
     };
 
     const comparisonModes = ['free', 'week', 'month'] as const;

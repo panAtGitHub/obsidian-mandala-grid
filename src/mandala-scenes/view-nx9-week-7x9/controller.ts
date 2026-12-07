@@ -9,7 +9,7 @@ import { setActiveCellNx9Week7x9 } from 'src/mandala-scenes/view-nx9-week-7x9/se
 
 const syncWeekSceneState = (context: SceneRootContext) => {
     const anchorDate = context.weekContext.anchorDate;
-    if (!context.ui.weekAnchorDate) {
+    if (context.ui.weekAnchorDate !== anchorDate) {
         context.view.viewStore.dispatch({
             type: 'view/mandala/week-anchor-date/set',
             payload: { date: anchorDate },

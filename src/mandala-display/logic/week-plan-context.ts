@@ -1,4 +1,5 @@
 import {
+    isIsoDate,
     mapWeekPlanRows,
     parseDayPlanFrontmatter,
     posOfSectionWeek7x9,
@@ -44,8 +45,18 @@ type WeekPlanContextCacheEntry = {
 
 let cachedWeekPlanContext: WeekPlanContextCacheEntry | null = null;
 
-export const getDefaultWeekAnchorDate = (today: Date = new Date()) =>
-    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+export const getDefaultWeekAnchorDate = (
+    today: Date = new Date(),
+    planYear = today.getFullYear(),
+) => {
+    if (planYear > today.getFullYear()) return `${planYear}-01-01`;
+    const month = today.getMonth() + 1;
+    const day = Math.min(
+        today.getDate(),
+        new Date(Date.UTC(planYear, month, 0)).getUTCDate(),
+    );
+    return `${planYear}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+};
 
 export const resolveWeekPlanContext = ({
     frontmatter,
@@ -58,7 +69,8 @@ export const resolveWeekPlanContext = ({
     weekStart: WeekStart;
     today?: Date;
 }): WeekPlanContext => {
-    const todayKey = !anchorDate ? getDefaultWeekAnchorDate(today) : null;
+    const validAnchor = anchorDate && isIsoDate(anchorDate) ? anchorDate : null;
+    const todayKey = validAnchor ? null : getDefaultWeekAnchorDate(today);
     if (
         cachedWeekPlanContext &&
         cachedWeekPlanContext.frontmatter === frontmatter &&
@@ -70,7 +82,13 @@ export const resolveWeekPlanContext = ({
     }
 
     const dayPlan = parseDayPlanFrontmatter(frontmatter);
-    const resolvedAnchorDate = anchorDate ?? getDefaultWeekAnchorDate(today);
+    let resolvedAnchorDate =
+        validAnchor ?? getDefaultWeekAnchorDate(today, dayPlan?.year);
+    if (dayPlan && resolvedAnchorDate < `${dayPlan.year}-01-01`) {
+        resolvedAnchorDate = `${dayPlan.year}-01-01`;
+    } else if (dayPlan && resolvedAnchorDate > `${dayPlan.year}-12-31`) {
+        resolvedAnchorDate = `${dayPlan.year}-12-31`;
+    }
     const rows = dayPlan
         ? mapWeekPlanRows(dayPlan.year, resolvedAnchorDate, weekStart)
         : [];
