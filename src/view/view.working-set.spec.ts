@@ -13,6 +13,10 @@ import {
 import { defaultDocumentState } from 'src/mandala-document/state/default-document-state';
 import { defaultViewState } from 'src/stores/view/default-view-state';
 import { syncThreeByThreeSubgridState } from 'src/mandala-scenes/view-3x3/scene-state';
+import {
+    navigateToSearchResult,
+    previewSearchResult,
+} from 'src/mandala-interaction/helpers/search-utils';
 import { viewReducer } from 'src/stores/view/view-reducer';
 import { TFile, TextFileView, WorkspaceLeaf } from 'obsidian';
 import { DEFAULT_SETTINGS } from 'src/mandala-settings/state/default-settings';
@@ -278,18 +282,18 @@ describe('view working-set transitions', () => {
         expect(dispatch).not.toHaveBeenCalled();
     });
 
-    it('searches all annual cells and saves an edit without indexing the view source', async () => {
+    it('previews and opens annual search hits, then saves without indexing the view source', async () => {
         const file = Object.assign(new TFile(), { path: 'plan.md' });
         const frontmatter =
-            '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n';
+            '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\nmandala_settings:\n  view:\n    subgridMaxDepth: 2\n---\n';
         const source = createSyntheticMandalaSource({
             rootCount: 365,
             childRootCount: 365,
             childrenPerRoot: 8,
         });
         const runtime = new MandalaSourceRuntime(source, 0, 365);
-        const nodeId = runtime.getNodeId('1.1')!;
-        const state = projectWorkingSetDocumentState(
+        const section = '365.8';
+        let state = projectWorkingSetDocumentState(
             defaultDocumentState(),
             runtime,
             runtime.materializeThreeByThree('1'),
@@ -310,11 +314,13 @@ describe('view working-set transitions', () => {
             settings: { getValue: DEFAULT_SETTINGS },
         } as never);
         const dispatch = vi.fn((action: DocumentStoreAction) => {
-            state.document.content[nodeId].content = 'saved';
+            if (action.type !== 'document/update-node-content') return;
+            state.document.content[action.payload.nodeId].content =
+                action.payload.content;
             view.documentSearch.applyDocumentAction(action, state);
             view.saveDocument({
                 mode: 'content-only',
-                changedSections: ['1.1'],
+                changedSections: [section],
                 alreadyPersisted: true,
             });
         });
@@ -323,11 +329,33 @@ describe('view working-set transitions', () => {
             data: disk,
             sourceRuntime: runtime,
             fullHydrated: false,
-            documentStore: { getValue: () => state, dispatch },
+            recordPerfEvent: vi.fn(),
+            documentStore: {
+                getValue: () => state,
+                set: (next: typeof state) => {
+                    state = next;
+                },
+                dispatch,
+            },
+            viewStore: new Store(defaultViewState('3x3', false), viewReducer),
         });
-        expect(view.documentSearch.search('Task 365.8').has('365.8')).toBe(
+        expect(view.documentSearch.search('Task 364.8').has('364.8')).toBe(
             true,
         );
+        previewSearchResult('364.8', view);
+        expect(view.viewStore.getValue().document.activeNode).toBe(
+            state.sections.section_id['364.8'],
+        );
+        expect(runtime.builtIndex).toBeNull();
+        expect(view.documentSearch.search(`Task ${section}`).has(section)).toBe(
+            true,
+        );
+        expect(navigateToSearchResult(section, view)).toBe(true);
+        const nodeId = state.sections.section_id[section];
+        expect(nodeId).toBeDefined();
+        const activeView = view.viewStore.getValue();
+        expect(activeView.ui.mandala.subgridTheme).toBe('365');
+        expect(activeView.document.activeNode).toBe(nodeId);
         expect(runtime.builtIndex).toBeNull();
         const patch = vi.spyOn(sectionPatches, 'patchSectionContents');
         try {
@@ -341,9 +369,9 @@ describe('view working-set transitions', () => {
             expect(process).toHaveBeenCalledOnce();
             expect(patch).toHaveBeenCalledOnce();
             expect(view.getViewData()).toBe(disk);
-            expect(runtime.getContent('1.1')).toBe('saved');
+            expect(runtime.getContent(section)).toBe('saved');
             expect(runtime.getContent('2.1')).toContain('2.1');
-            expect(view.documentSearch.search('saved').has('1.1')).toBe(true);
+            expect(view.documentSearch.search('saved').has(section)).toBe(true);
             expect(runtime.builtIndex).toBeNull();
         } finally {
             patch.mockRestore();

@@ -1086,9 +1086,12 @@ export class MandalaView extends TextFileView {
     }
 
     materializeCoreWorkingSet(section: string) {
-        return this.mandalaMode === '3x3'
-            ? this.materializeWorkingSet(section)
-            : this.materializeModeWorkingSet(this.mandalaMode, section);
+        const mode = this.mandalaMode;
+        if (mode !== '3x3')
+            return this.materializeModeWorkingSet(mode, section);
+        return this.getCurrentDayPlanDays()
+            ? this.materializeWorkingSet(section.split('.')[0], section)
+            : this.materializeWorkingSet(section);
     }
 
     materializeSubgridForExit(theme: string) {
