@@ -5,6 +5,7 @@
         CalendarDays,
         ChevronLeft,
         ChevronRight,
+        Columns2,
         Columns3,
         Grid2x2,
         Grid3x3,
@@ -150,6 +151,11 @@
         week: '每周同日',
         month: '每月同日',
     } as const;
+    const comparisonModeText = {
+        free: '自由',
+        week: '周',
+        month: '月',
+    } as const;
 
     const cycleDayPlanComparisonMode = () => {
         if (!$dayPlanComparison) return;
@@ -281,7 +287,7 @@
             {#if $mode === '3x3' && !$dayPlanComparison}
                 <Grid3x3 class="svg-icon" size="18" />
             {:else if $mode === '3x3'}
-                <Columns3 class="svg-icon" size="18" />
+                <Columns2 class="svg-icon" size="18" />
             {:else if $mode === '9x9'}
                 <Grid2x2 class="svg-icon" size="18" />
             {:else}
@@ -291,12 +297,12 @@
         {#if $dayPlanComparison && canUseDayPlanComparison}
             <Button
                 active={$dayPlanComparison.mode !== 'free'}
-                classes="topbar-button"
+                classes="topbar-button toolbar-center__comparison-mode"
                 label={tx(comparisonModeLabels[$dayPlanComparison.mode])}
                 on:click={cycleDayPlanComparisonMode}
                 tooltipPosition="bottom"
             >
-                <CalendarDays class="svg-icon" size="18" />
+                {tx(comparisonModeText[$dayPlanComparison.mode])}
             </Button>
             <Button
                 active={$dayPlanComparison.locked}
@@ -431,6 +437,15 @@
         gap: 6px;
         padding-inline: 10px;
         line-height: 1;
+    }
+
+    :global(.toolbar-center__comparison-mode.toolbar-center__comparison-mode) {
+        width: auto;
+        min-width: 34px;
+        padding-inline: 10px;
+        font-size: 12px;
+        line-height: 1;
+        white-space: nowrap;
     }
 
     .toolbar-center__week-label {

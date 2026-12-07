@@ -426,6 +426,32 @@ export class MandalaView extends TextFileView {
         });
     }
 
+    private focusDayPlanComparisonActiveNode(
+        comparison: DayPlanComparisonState,
+    ) {
+        const theme = this.resolveDayPlanComparisonTheme(
+            comparison.focusedSide === 'left'
+                ? comparison.leftDate
+                : comparison.rightDate,
+        );
+        const state = this.documentStore.getValue();
+        const activeNodeId = this.viewStore.getValue().document.activeNode;
+        const activeSection = state.sections.id_section[activeNodeId];
+        if (
+            activeSection &&
+            buildThreeByThreeSectionIds(theme).includes(activeSection)
+        ) {
+            return;
+        }
+        const nodeId = state.sections.section_id[theme];
+        if (nodeId) {
+            this.viewStore.dispatch({
+                type: 'view/set-active-node/core-jump',
+                payload: { id: nodeId },
+            });
+        }
+    }
+
     enterDayPlanComparison() {
         if (!this.canUseDayPlanComparison()) return false;
         const dayPlan = parseDayPlanFrontmatter(
@@ -437,7 +463,9 @@ export class MandalaView extends TextFileView {
         this.setDayPlanComparisonState(
             createInitialDayPlanComparison(dayPlan.year),
         );
-        this.materializeDayPlanComparisonWorkingSet();
+        const comparison = this.dayPlanComparison;
+        this.materializeDayPlanComparisonWorkingSet(comparison);
+        if (comparison) this.focusDayPlanComparisonActiveNode(comparison);
         return true;
     }
 
@@ -465,7 +493,11 @@ export class MandalaView extends TextFileView {
     focusDayPlanComparisonSide(side: DayPlanComparisonSide) {
         const comparison = this.dayPlanComparison;
         if (!comparison || comparison.focusedSide === side) return;
-        this.setDayPlanComparisonState({ ...comparison, focusedSide: side });
+        closeNodeEditor(this);
+        closeCellPreviewDialog(this);
+        const next = { ...comparison, focusedSide: side };
+        this.setDayPlanComparisonState(next);
+        this.focusDayPlanComparisonActiveNode(next);
     }
 
     setDayPlanComparisonMode(mode: 'free' | 'week' | 'month') {
@@ -479,7 +511,9 @@ export class MandalaView extends TextFileView {
         this.setDayPlanComparisonState(
             setDayPlanComparisonModeState(comparison, dayPlan.year, mode),
         );
-        this.materializeDayPlanComparisonWorkingSet();
+        const next = this.dayPlanComparison;
+        this.materializeDayPlanComparisonWorkingSet(next);
+        if (next) this.focusDayPlanComparisonActiveNode(next);
         return true;
     }
 
@@ -524,6 +558,7 @@ export class MandalaView extends TextFileView {
         ) {
             this.materializeDayPlanComparisonWorkingSet(next);
         }
+        this.focusDayPlanComparisonActiveNode(next);
         return true;
     }
 
@@ -545,12 +580,14 @@ export class MandalaView extends TextFileView {
                 themes[1],
             );
         }
-        for (const theme of themes) {
-            ensureChildrenForSection(this, theme);
-            const date =
-                theme === themes[0]
-                    ? comparison.leftDate
-                    : comparison.rightDate;
+        const datesByTheme = new Map<string, string>([
+            [themes[0], comparison.leftDate],
+            [themes[1], comparison.rightDate],
+        ]);
+        for (const [theme, date] of datesByTheme) {
+            if (!this.getSectionLookup().hasAllDirectSlots(theme)) {
+                ensureChildrenForSection(this, theme);
+            }
             applyDayPlanToCore(this, theme, theme, date);
         }
         return true;
@@ -735,6 +772,17 @@ export class MandalaView extends TextFileView {
             ...buildThreeByThreeSectionIds(centerSection),
             ...(activeSection ? [activeSection] : []),
         ];
+        const comparison = this.dayPlanComparison;
+        if (comparison) {
+            sectionIds.push(
+                ...buildThreeByThreeSectionIds(
+                    this.resolveDayPlanComparisonTheme(comparison.leftDate),
+                ),
+                ...buildThreeByThreeSectionIds(
+                    this.resolveDayPlanComparisonTheme(comparison.rightDate),
+                ),
+            );
+        }
         return this.materializeSections(sectionIds, centerSection);
     }
 

@@ -32,6 +32,81 @@ export const tryMandala3x3Navigation = (
         selectedLayoutId,
         customLayouts,
     );
+    const comparison = view.dayPlanComparison;
+
+    if (comparison) {
+        const themes = [
+            view.resolveDayPlanComparisonTheme(comparison.leftDate),
+            view.resolveDayPlanComparisonTheme(comparison.rightDate),
+        ];
+        let panel = comparison.focusedSide === 'left' ? 0 : 1;
+        const resolvePosition = (theme: string) => {
+            if (activeSectionRaw === theme) return { row: 1, col: 1 };
+            if (!activeSectionRaw.startsWith(`${theme}.`)) return null;
+            const suffix = activeSectionRaw.slice(theme.length + 1);
+            if (suffix.includes('.')) return null;
+            return slotPositions[suffix] ?? null;
+        };
+        let pos = resolvePosition(themes[panel]);
+        if (!pos) {
+            const otherPanel = panel === 0 ? 1 : 0;
+            const otherPos = resolvePosition(themes[otherPanel]);
+            if (otherPos) {
+                panel = otherPanel;
+                pos = otherPos;
+            }
+        }
+        // A panel can be focused before one of its cards becomes active.
+        // Start that panel's keyboard navigation from its center cell.
+        if (!pos) pos = { row: 1, col: 1 };
+
+        const { dr, dc } = deltas[direction];
+        const nextRow = pos.row + dr;
+        const nextGlobalCol = panel * 3 + pos.col + dc;
+        if (
+            nextRow < 0 ||
+            nextRow > 2 ||
+            nextGlobalCol < 0 ||
+            nextGlobalCol > 5
+        ) {
+            return true;
+        }
+
+        const nextPanel = Math.floor(nextGlobalCol / 3);
+        const nextCol = nextGlobalCol % 3;
+        const nextTheme = themes[nextPanel];
+        const nextSection = (() => {
+            if (nextRow === 1 && nextCol === 1) return nextTheme;
+            const slot = themeGrid[nextRow]?.[nextCol] ?? null;
+            return slot ? `${nextTheme}.${slot}` : null;
+        })();
+        if (!nextSection) return true;
+
+        const nextNodeId = docState.sections.section_id[nextSection];
+        if (!nextNodeId) return true;
+
+        if (nextPanel !== panel) {
+            view.focusDayPlanComparisonSide(nextPanel === 0 ? 'left' : 'right');
+        }
+        if (options?.extendSelection) {
+            const selected = new Set(
+                view.viewStore.getValue().document.selectedNodes,
+            );
+            selected.add(activeNodeId);
+            selected.add(nextNodeId);
+            view.viewStore.dispatch({
+                type: 'view/selection/set-selection',
+                payload: { ids: Array.from(selected) },
+            });
+        }
+
+        view.viewStore.dispatch({
+            type: 'view/set-active-node/mouse-silent',
+            payload: { id: nextNodeId },
+        });
+        return true;
+    }
+
     const theme = subgridTheme ?? '1';
 
     const pos = (() => {
@@ -41,7 +116,11 @@ export const tryMandala3x3Navigation = (
             if (suffix.includes('.')) return null;
             return slotPositions[suffix] ?? null;
         }
-        return posOfSection3x3(activeSectionRaw, selectedLayoutId, customLayouts);
+        return posOfSection3x3(
+            activeSectionRaw,
+            selectedLayoutId,
+            customLayouts,
+        );
     })();
     if (!pos) return false;
 
