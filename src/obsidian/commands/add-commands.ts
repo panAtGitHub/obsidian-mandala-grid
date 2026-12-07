@@ -15,6 +15,8 @@ import { Notice } from 'obsidian';
 import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
 import { openCurrentFileMandalaSettingsModal } from 'src/obsidian/modals/current-file-mandala-settings-modal';
 import { createDayPlanDocument } from 'src/obsidian/commands/helpers/create-day-plan-document';
+import { readDayPlanConfigurationFromRecord } from 'src/mandala-display/logic/day-plan';
+import { fillDayPlanSlots } from 'src/obsidian/commands/helpers/fill-day-plan-slots';
 
 type ManagedCommand = Omit<Command, 'id' | 'callback'> & {
     commandId: string;
@@ -58,6 +60,24 @@ const getAllCommands = (plugin: MandalaGrid): ManagedCommand[] => {
         checkCallback: (checking) => {
             if (checking) return true;
             void createDayPlanDocument(plugin);
+        },
+    });
+
+    commands.push({
+        commandId: 'fill-day-plan-slots',
+        name: tx('日计划 · 补齐全年格子'),
+        checkCallback: (checking) => {
+            const file = getActiveFile(plugin);
+            if (!file) return false;
+            const frontmatter =
+                plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+            if (
+                frontmatter?.mandala !== true ||
+                !readDayPlanConfigurationFromRecord(frontmatter).config?.enabled
+            )
+                return false;
+            if (!checking) void fillDayPlanSlots(plugin, file);
+            return true;
         },
     });
 

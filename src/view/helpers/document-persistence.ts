@@ -1,5 +1,8 @@
 import { Notice, TFile, type App } from 'obsidian';
-import { PersistSnapshotQueue } from 'src/view/helpers/persist-snapshot-queue';
+import {
+    PersistSnapshotQueue,
+    type PreparedSectionSave,
+} from 'src/view/helpers/persist-snapshot-queue';
 import { id } from 'src/shared/helpers/id';
 import { logger } from 'src/shared/helpers/logger';
 import { defaultDocumentState } from 'src/mandala-document/state/default-document-state';
@@ -31,8 +34,8 @@ export class DocumentPersistence {
             delayMs: 2000,
             persistStructure: (path, data, mutation) =>
                 this.persistSnapshot(path, data, mutation),
-            persistSections: (path, edits) =>
-                this.persistSectionEdits(path, edits),
+            persistSections: (path, edits, prepared) =>
+                this.persistSectionEdits(path, edits, prepared),
             onError: async ({ path, data, edits, error }) => {
                 const backedUp = await this.writeRecoveryCopy(
                     edits
@@ -160,11 +163,17 @@ export class DocumentPersistence {
         );
     }
 
-    async persistSectionEdits(path: string, edits: SectionContentEdit[]) {
+    async persistSectionEdits(
+        path: string,
+        edits: SectionContentEdit[],
+        prepared?: PreparedSectionSave,
+    ) {
         const file = this.app.vault.getAbstractFileByPath(path);
         if (!(file instanceof TFile)) throw new Error('文件不存在');
         await this.app.vault.process(file, (markdown) =>
-            patchSectionContents(markdown, edits),
+            prepared && markdown === prepared.before
+                ? prepared.after
+                : patchSectionContents(markdown, edits),
         );
         this.persistSnapshotErrorKeys.delete(path);
         this.notifyCommit((listener) =>

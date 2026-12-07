@@ -20,10 +20,8 @@ import {
     resolveEffectiveMandalaSettings,
     withDayPlanDisplaySettings,
 } from 'src/mandala-settings/state/frontmatter/mandala-frontmatter-settings';
-import {
-    createDayPlanTitleSyncBatches,
-    syncDayPlanTitlesBySections,
-} from 'src/mandala-display/logic/sync-day-plan-titles';
+import { syncDayPlanTitlesBySections } from 'src/mandala-display/logic/sync-day-plan-titles';
+import { buildThreeByThreeSectionIds } from 'src/mandala-document/runtime/working-set';
 
 export const localDayPlanDate = (date = new Date()) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -59,14 +57,12 @@ export const updateDayPlanTemplateMarkdown = (
         });
         next = `---\n${stringifyYaml(root)}---\n${body}`;
     }
-    const batches = createDayPlanTitleSyncBatches(next);
-    const sections =
-        batches?.batches.flat().filter((section) => {
-            const core = Number(section.split('.')[0]);
-            if (core < 1 || core > daysInYear(year)) return false;
-            const date = dateFromDayOfYear(year, core);
-            return date >= options.start && date <= options.end;
-        }) ?? [];
+    const sections: string[] = [];
+    for (let day = 1; day <= daysInYear(year); day += 1) {
+        const date = dateFromDayOfYear(year, day);
+        if (date >= options.start && date <= options.end)
+            sections.push(...buildThreeByThreeSectionIds(String(day)).slice(1));
+    }
     return syncDayPlanTitlesBySections(next, sections).markdown;
 };
 
@@ -76,7 +72,7 @@ export const editDayPlanTemplate = async (
 ) => {
     const file = view.file;
     if (!file) return;
-    view.ensureFullHydrated('day-plan-template-edit');
+    await view.flushPendingSaves();
     const markdown = await view.plugin.app.vault.process(file, (raw) => {
         if (!options.slots) return updateDayPlanTemplateMarkdown(raw, options);
         const { frontmatter } = extractFrontmatter(raw);

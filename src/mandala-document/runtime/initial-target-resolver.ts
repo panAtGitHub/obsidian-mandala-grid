@@ -1,6 +1,6 @@
 import { getParentSection } from 'src/mandala-document/engine/section-utils';
 import type { MandalaProfileActivation } from 'src/mandala-display/logic/mandala-profile';
-import type { SectionIndex } from 'src/mandala-document/runtime/section-index';
+import type { SectionLookup } from 'src/mandala-document/runtime/section-lookup';
 
 export type InitialTargetSource =
     | 'explicit-jump'
@@ -16,7 +16,7 @@ export type InitialTarget = {
 };
 
 type InitialTargetOptions = {
-    index: SectionIndex;
+    lookup: Pick<SectionLookup, 'has' | 'getRootSections' | 'getSectionIds'>;
     profile: MandalaProfileActivation;
     persistedCenter?: string | null;
     persistedActive?: string | null;
@@ -25,10 +25,10 @@ type InitialTargetOptions = {
 };
 
 const firstExisting = (
-    index: SectionIndex,
+    lookup: InitialTargetOptions['lookup'],
     candidates: (string | null | undefined)[],
 ) =>
-    candidates.find((section) => Boolean(section && index.byId.has(section))) ??
+    candidates.find((section) => Boolean(section && lookup.has(section))) ??
     null;
 
 const resolveCenterForActive = (activeSection: string) => {
@@ -40,14 +40,14 @@ const resolveCenterForActive = (activeSection: string) => {
 };
 
 export const resolveInitialTarget = ({
-    index,
+    lookup,
     profile,
     persistedCenter = null,
     persistedActive = null,
     explicitTarget = null,
     defaultSection = '1',
 }: InitialTargetOptions): InitialTarget | null => {
-    const explicit = firstExisting(index, [explicitTarget]);
+    const explicit = firstExisting(lookup, [explicitTarget]);
     if (explicit) {
         return {
             centerSection: resolveCenterForActive(explicit),
@@ -57,7 +57,7 @@ export const resolveInitialTarget = ({
     }
 
     if (profile.kind === 'day-plan' && profile.targetSection) {
-        if (!index.byId.has(profile.targetSection)) return null;
+        if (!lookup.has(profile.targetSection)) return null;
         return {
             centerSection: profile.targetSection,
             activeSection: profile.targetSection,
@@ -65,9 +65,9 @@ export const resolveInitialTarget = ({
         };
     }
 
-    const center = firstExisting(index, [persistedCenter]);
+    const center = firstExisting(lookup, [persistedCenter]);
     if (center) {
-        const active = firstExisting(index, [persistedActive]) ?? center;
+        const active = firstExisting(lookup, [persistedActive]) ?? center;
         return {
             centerSection: center,
             activeSection: active,
@@ -75,7 +75,7 @@ export const resolveInitialTarget = ({
         };
     }
 
-    const active = firstExisting(index, [persistedActive]);
+    const active = firstExisting(lookup, [persistedActive]);
     if (active) {
         return {
             centerSection: resolveCenterForActive(active),
@@ -85,8 +85,9 @@ export const resolveInitialTarget = ({
     }
 
     const fallback =
-        firstExisting(index, [defaultSection, index.rootIds[0]]) ??
-        index.canonicalOrderedIds[0] ??
+        firstExisting(lookup, [defaultSection]) ??
+        lookup.getRootSections?.()[0] ??
+        lookup.getSectionIds?.()[0] ??
         defaultSection;
     return {
         centerSection: fallback,

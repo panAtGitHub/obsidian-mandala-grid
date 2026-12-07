@@ -59,7 +59,7 @@ const compareSectionParts = (left: number[], right: number[]) => {
     return 0;
 };
 
-const readContentBounds = (
+export const readContentBounds = (
     source: string,
     markerEnd: number,
     sectionEnd: number,
@@ -90,13 +90,18 @@ const toChildSlot = (parts: number[]): MandalaChildSlot | null => {
         : null;
 };
 
-const buildNodeMaps = (canonicalOrderedIds: string[]) => {
+const buildNodeMaps = (
+    canonicalOrderedIds: string[],
+    visibleNodeIds?: ReadonlyMap<string, string>,
+) => {
     const sectionToNodeId = new Map<string, string>();
     const nodeIdToSection = new Map<string, string>();
-    const usedNodeIds = new Set<string>();
+    const usedNodeIds = new Set(visibleNodeIds?.values());
 
     for (const sectionId of canonicalOrderedIds) {
-        const nodeId = createStableNodeId(sectionId, usedNodeIds);
+        const nodeId =
+            visibleNodeIds?.get(sectionId) ??
+            createStableNodeId(sectionId, usedNodeIds);
         sectionToNodeId.set(sectionId, nodeId);
         nodeIdToSection.set(nodeId, sectionId);
     }
@@ -106,7 +111,10 @@ const buildNodeMaps = (canonicalOrderedIds: string[]) => {
 
 export const buildSectionIndex = (
     source: string,
-    options: { sourceRevision?: number } = {},
+    options: {
+        sourceRevision?: number;
+        visibleNodeIds?: ReadonlyMap<string, string>;
+    } = {},
 ): SectionIndex => {
     const startedAt = performance.now();
     const sourceOrderedIds: string[] = [];
@@ -181,8 +189,10 @@ export const buildSectionIndex = (
         childrenSlotsByParent.set(range.parentId, slots);
     }
 
-    const { sectionToNodeId, nodeIdToSection } =
-        buildNodeMaps(canonicalOrderedIds);
+    const { sectionToNodeId, nodeIdToSection } = buildNodeMaps(
+        canonicalOrderedIds,
+        options.visibleNodeIds,
+    );
     const rootIds = canonicalOrderedIds.filter(
         (sectionId) => byId.get(sectionId)?.depth === 1,
     );

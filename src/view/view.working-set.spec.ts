@@ -24,6 +24,8 @@ import { PersistSnapshotQueue } from 'src/view/helpers/persist-snapshot-queue';
 import { Store } from 'src/shared/store/store';
 import { documentReducer } from 'src/mandala-document/state/document-reducer';
 import type { DocumentStoreAction } from 'src/mandala-document/state/document-store-actions';
+import { createSyntheticMandalaSource } from 'src/mandala-document/runtime/benchmark-fixtures';
+import * as sectionPatches from 'src/mandala-document/runtime/patch-section-contents';
 
 const createHost = () => {
     const runtime = new MandalaSourceRuntime(
@@ -85,6 +87,80 @@ const createHost = () => {
 describe('view working-set transitions', () => {
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('opens a complete annual plan on today before building a full index', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 7));
+        Object.assign(TextFileView.prototype, { app: { scope: {} } });
+        const view = new MandalaView(new WorkspaceLeaf(), {
+            app: { workspace: { getActiveViewOfType: () => null } },
+            settings: { getValue: DEFAULT_SETTINGS },
+        } as never);
+        const source = createSyntheticMandalaSource({
+            rootCount: 365,
+            childRootCount: 365,
+            childrenPerRoot: 8,
+        });
+        const data =
+            '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n' +
+            source;
+        Object.assign(view, {
+            data,
+            restoreMandalaUiState: vi.fn(),
+            scheduleFirstRenderProbe: vi.fn(),
+            recordPerfEvent: vi.fn(),
+        });
+        const internals = view as unknown as {
+            loadDocumentToStore(): void;
+            sourceRuntime: MandalaSourceRuntime;
+        };
+
+        internals.loadDocumentToStore();
+
+        expect(view.getInitialBootstrapTarget()?.centerSection).toBe('341');
+        const state = view.documentStore.getValue();
+        expect(Object.keys(state.sections.section_id)).toHaveLength(9);
+        const nodeId = state.sections.section_id['341.8'];
+        expect(state.document.content[nodeId].content).toContain(
+            'Section 341.8',
+        );
+        expect(internals.sourceRuntime.builtIndex).toBeNull();
+        expect(internals.sourceRuntime.index.sectionToNodeId.get('341.8')).toBe(
+            nodeId,
+        );
+    });
+
+    it('writes a prepared edit directly and falls back after an external edit', async () => {
+        const file = Object.assign(new TFile(), { path: 'plan.md' });
+        const original = '<!--section: 1-->\none\n<!--section: 2-->two';
+        const prepared = {
+            before: original,
+            after: original.replace('one', 'edited'),
+        };
+        let disk = original;
+        const persistence = new DocumentPersistence({
+            vault: {
+                getAbstractFileByPath: () => file,
+                process: async (
+                    _file: TFile,
+                    transform: (markdown: string) => string,
+                ) => (disk = transform(disk)),
+            },
+        } as never);
+        const patch = vi.spyOn(sectionPatches, 'patchSectionContents');
+        const edits = [{ sectionId: '1', before: 'one', after: 'edited' }];
+        try {
+            await persistence.persistSectionEdits(file.path, edits, prepared);
+            expect(patch).not.toHaveBeenCalled();
+            expect(disk).toBe(prepared.after);
+            disk = original.replace('two', 'external');
+            await persistence.persistSectionEdits(file.path, edits, prepared);
+            expect(patch).toHaveBeenCalledTimes(1);
+            expect(disk).toBe(prepared.after.replace('two', 'external'));
+        } finally {
+            patch.mockRestore();
+        }
     });
 
     it('keeps edit drafts out of flush and publishes only a confirmed write', async () => {

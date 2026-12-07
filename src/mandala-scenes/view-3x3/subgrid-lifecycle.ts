@@ -1,10 +1,6 @@
 import { tx } from 'src/lang/translate';
 import { Notice } from 'obsidian';
 import {
-    parseDayPlanFrontmatter,
-    shiftHotWindowToCore,
-} from 'src/mandala-display/logic/day-plan';
-import {
     applyDayPlanToCore,
     resolveNextDayPlanDate,
 } from 'src/mandala-display/logic/apply-day-plan-to-core';
@@ -68,14 +64,6 @@ export const enterThreeByThreeSubgrid = (view: MandalaView, nodeId: string) => {
     }
     const currentTheme =
         view.viewStore.getValue().ui.mandala.subgridTheme ?? '1';
-    const dayPlan = parseDayPlanFrontmatter(docState.file.frontmatter);
-    if (dayPlan) {
-        view.dayPlanHotCores = shiftHotWindowToCore(
-            dayPlan.year,
-            section,
-            view.getEffectiveMandalaSettings().general.weekStart,
-        );
-    }
     if (section === currentTheme && !currentTheme.includes('.')) {
         const content = docState.document.content[nodeId]?.content ?? '';
         if (!content.trim()) {

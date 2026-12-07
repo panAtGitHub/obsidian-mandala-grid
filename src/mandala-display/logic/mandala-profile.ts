@@ -1,14 +1,10 @@
 import {
     DayPlanFrontmatter,
-    getHotCoreSections,
     parseDayPlanFrontmatterWithMandala,
     readDayPlanConfiguration,
     sectionFromDateInPlanYear,
 } from 'src/mandala-display/logic/day-plan';
-import type {
-    MandalaMode,
-    WeekStart,
-} from 'src/mandala-settings/state/settings-type';
+import type { MandalaMode } from 'src/mandala-settings/state/settings-type';
 
 export type MandalaProfileKind = 'none' | 'generic' | 'day-plan';
 export type MandalaSceneVariant = 'default' | 'day-plan' | 'week-7x9';
@@ -24,7 +20,6 @@ export type MandalaProfile = {
 export type MandalaProfileActivation = {
     kind: MandalaProfileKind;
     targetSection: string | null;
-    hotCoreSections: Set<string>;
     notice: string | null;
     dayPlan: DayPlanFrontmatter | null;
 };
@@ -59,14 +54,12 @@ export const isMandalaFrontmatterEnabled = (frontmatter: string) => {
 export const resolveMandalaProfileActivation = (
     frontmatter: string,
     date: Date = new Date(),
-    weekStart: WeekStart = 'monday',
 ): MandalaProfileActivation => {
     const parsed = parseDayPlanFrontmatterWithMandala(frontmatter);
     if (!parsed.mandalaEnabled) {
         return {
             kind: 'none',
             targetSection: null,
-            hotCoreSections: new Set(),
             notice: null,
             dayPlan: null,
         };
@@ -77,7 +70,6 @@ export const resolveMandalaProfileActivation = (
         return {
             kind: 'generic',
             targetSection: null,
-            hotCoreSections: new Set(),
             notice: readDayPlanConfiguration(frontmatter).error,
             dayPlan: null,
         };
@@ -88,7 +80,6 @@ export const resolveMandalaProfileActivation = (
         return {
             kind: 'day-plan',
             targetSection: '1',
-            hotCoreSections: new Set(['1']),
             notice: '今天不在该计划年份内。',
             dayPlan,
         };
@@ -97,7 +88,6 @@ export const resolveMandalaProfileActivation = (
     return {
         kind: 'day-plan',
         targetSection: todaySection,
-        hotCoreSections: getHotCoreSections(dayPlan.year, date, weekStart),
         notice: null,
         dayPlan,
     };

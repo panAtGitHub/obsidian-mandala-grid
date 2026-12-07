@@ -39,7 +39,6 @@ describe('mandala profile activation', () => {
         expect(result.kind).toBe('day-plan');
         expect(result.targetSection).toBe('41');
         expect(result.notice).toBeNull();
-        expect(result.hotCoreSections.size).toBeGreaterThan(0);
     });
 
     it('falls back to section 1 for day-plan year mismatch', () => {
@@ -66,7 +65,6 @@ describe('mandala profile activation', () => {
         expect(result.kind).toBe('day-plan');
         expect(result.targetSection).toBe('1');
         expect(result.notice).toBe('今天不在该计划年份内。');
-        expect(result.hotCoreSections.has('1')).toBe(true);
     });
 
     it('resolves generic mandala when day-plan not enabled', () => {

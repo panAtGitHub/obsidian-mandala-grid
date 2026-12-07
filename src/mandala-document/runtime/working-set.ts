@@ -20,29 +20,29 @@ export const buildThreeByThreeSectionIds = (centerSection: string) => [
 ];
 
 export const materializeWorkingSet = ({
-    source,
-    index,
     sectionIds,
+    lookup,
 }: {
-    source: string;
-    index: SectionIndex;
     sectionIds: Iterable<string>;
+    lookup: {
+        getNodeId: (id: string) => string | null;
+        getContent: (id: string) => string | null;
+    };
 }): WorkingSet => {
     const requestedSectionIds = Array.from(new Set(sectionIds));
     const sections = new Map<string, WorkingSetSection>();
     const missingSectionIds: string[] = [];
 
     for (const id of requestedSectionIds) {
-        const range = index.byId.get(id);
-        const nodeId = index.sectionToNodeId.get(id);
-        if (!range || !nodeId) {
+        const nodeId = lookup.getNodeId(id);
+        if (!nodeId) {
             missingSectionIds.push(id);
             continue;
         }
         sections.set(id, {
             id,
             nodeId,
-            content: getSectionContentFromRange(source, range) ?? '',
+            content: lookup.getContent(id) ?? '',
         });
     }
 
@@ -64,7 +64,10 @@ export const materializeThreeByThreeWorkingSet = ({
     centerSection: string;
 }) =>
     materializeWorkingSet({
-        source,
-        index,
         sectionIds: buildThreeByThreeSectionIds(centerSection),
+        lookup: {
+            getNodeId: (id) => index.sectionToNodeId.get(id) ?? null,
+            getContent: (id) =>
+                getSectionContentFromRange(source, index.byId.get(id)),
+        },
     });

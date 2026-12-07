@@ -1,5 +1,4 @@
 import { Notice, type TFile } from 'obsidian';
-import { parseSectionMarker } from 'src/mandala-document/engine/parse-section-marker';
 import MandalaGrid from 'src/main';
 import {
     buildCenterDateHeading,
@@ -7,16 +6,16 @@ import {
     getDayPlanDateHeadingSettings,
     parseDayPlanFromMarkdown,
 } from 'src/mandala-display/logic/day-plan';
+import { applyDayPlanTextEdits } from 'src/mandala-display/logic/day-plan-sections';
 import {
-    getSectionContent,
-    replaceSectionContent,
-} from 'src/mandala-display/logic/day-plan-sections';
+    buildSectionIndex,
+    getSectionContentFromRange,
+} from 'src/mandala-document/runtime/section-index';
 import { getActiveFile } from 'src/obsidian/commands/helpers/get-active-file';
 import { lang } from 'src/lang/lang';
 import { extractFrontmatter } from 'src/view/helpers/extract-frontmatter';
 import { resolveEffectiveMandalaSettings } from 'src/mandala-settings/state/frontmatter/mandala-frontmatter-settings';
 
-const isCoreSection = (section: string) => /^\d+$/.test(section);
 export const refreshDayPlanDateHeadingsInMarkdown = (
     markdown: string,
     settings: ReturnType<typeof getDayPlanDateHeadingSettings>,
@@ -29,19 +28,14 @@ export const refreshDayPlanDateHeadingsInMarkdown = (
         };
     }
 
-    let nextMarkdown = markdown;
-    let changed = false;
-    const seenSections = new Set<string>();
-    for (const line of markdown.split('\n')) {
-        const parsed = parseSectionMarker(line);
-        const section = parsed?.[2];
-        if (!section || !isCoreSection(section) || seenSections.has(section)) {
-            continue;
-        }
-        seenSections.add(section);
-
-        const currentContent = getSectionContent(nextMarkdown, section);
-        if (currentContent === null) continue;
+    const { body } = extractFrontmatter(markdown);
+    const index = buildSectionIndex(body);
+    if (!index.diagnostics.valid) return { changed: false, markdown };
+    const edits = [];
+    for (const section of index.rootIds) {
+        const range = index.byId.get(section);
+        if (!range) continue;
+        const currentContent = getSectionContentFromRange(body, range) ?? '';
         const firstLine =
             currentContent
                 .split('\n')
@@ -55,18 +49,21 @@ export const refreshDayPlanDateHeadingsInMarkdown = (
             buildCenterDateHeading(date, settings),
         );
         if (nextContent === currentContent) continue;
-        nextMarkdown = replaceSectionContent(
-            nextMarkdown,
-            section,
-            nextContent,
-        );
-        changed = true;
+        edits.push({
+            start: range.contentStart,
+            end: range.contentEnd,
+            text: nextContent,
+        });
     }
 
-    return {
-        changed,
-        markdown: nextMarkdown,
-    };
+    return edits.length
+        ? {
+              changed: true,
+              markdown:
+                  markdown.slice(0, markdown.length - body.length) +
+                  applyDayPlanTextEdits(body, edits),
+          }
+        : { changed: false, markdown };
 };
 
 const replaceFirstNonEmptyLine = (content: string, nextHeading: string) => {

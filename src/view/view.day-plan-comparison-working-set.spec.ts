@@ -76,7 +76,6 @@ const createHost = (
         viewStore,
         activeFilePath: path,
         plugin: { settings: settingsStore },
-        dayPlanHotCores: new Set(['340', '341', '342']),
         focusMandalaSectionRequestId: 0,
         focusMandalaSectionTimer: null,
         workingSetCenter: null,

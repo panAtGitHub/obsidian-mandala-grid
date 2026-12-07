@@ -1,23 +1,22 @@
 import { Notice } from 'obsidian';
 import {
-    addDaysIsoDate,
+    buildCenterDateHeading,
+    dateFromDayOfYear,
+    daysInYear,
     readDayPlanConfiguration,
-    extractDateFromCenterHeading,
     getDayPlanDateHeadingSettings,
-    isIsoDate,
     normalizeSlotTitle,
     parseDayPlanFrontmatter,
-    shiftHotWindowToCore,
     upsertCenterDateHeading,
     upsertSlotHeading,
 } from 'src/mandala-display/logic/day-plan';
 import { MandalaView } from 'src/view/view';
 
-const getFirstNonEmptyLine = (content: string) =>
-    content
-        .split('\n')
-        .find((line) => line.trim().length > 0)
-        ?.trim() ?? '';
+const getFirstNonEmptyLine = (content: string) => {
+    const trimmed = content.trimStart();
+    const end = trimmed.indexOf('\n');
+    return (end < 0 ? trimmed : trimmed.slice(0, end)).trimEnd();
+};
 
 const isHeadingLine = (line: string) => /^#{1,6}\s+/.test(line);
 
@@ -103,24 +102,12 @@ export const resolveNextDayPlanDate = (
         };
     }
 
-    const currentCoreContent =
-        docState.document.content[currentCoreNodeId]?.content ?? '';
-    const currentDate = extractDateFromCenterHeading(
-        getFirstNonEmptyLine(currentCoreContent),
-    );
-    if (!currentDate || !isIsoDate(currentDate)) {
-        new Notice('上一核心日期无效，请先设置为 ## yyyy-mm-dd。');
-        return {
-            enabled: true,
-            blocked: true,
-            nextDate: null as string | null,
-        };
-    }
-
-    const nextDate = addDaysIsoDate(currentDate, 1);
-    const nextYear = Number(nextDate.slice(0, 4));
-    const planYear = config.year;
-    if (nextYear !== planYear) {
+    const nextDay = Number(currentCore) + 1;
+    if (
+        !Number.isInteger(nextDay) ||
+        nextDay < 2 ||
+        nextDay > daysInYear(config.year)
+    ) {
         new Notice('新的一年，从一个新的年计划开始吧。');
         return {
             enabled: true,
@@ -132,7 +119,7 @@ export const resolveNextDayPlanDate = (
     return {
         enabled: true,
         blocked: false,
-        nextDate,
+        nextDate: dateFromDayOfYear(config.year, nextDay),
     };
 };
 
@@ -152,14 +139,6 @@ export const applyDayPlanToCore = (
         );
         return false;
     }
-    if (!view.dayPlanHotCores.has(nextCore)) {
-        view.dayPlanHotCores = shiftHotWindowToCore(
-            config.year,
-            nextCore,
-            view.getEffectiveMandalaSettings().general.weekStart,
-        );
-    }
-
     const docState = view.documentStore.getValue();
     const currentCoreNodeId = docState.sections.section_id[currentCore];
     const nextCoreNodeId = docState.sections.section_id[nextCore];
@@ -180,15 +159,18 @@ export const applyDayPlanToCore = (
     const nextCoreContent =
         docState.document.content[nextCoreNodeId]?.content ?? '';
     const updates: Array<{ nodeId: string; content: string }> = [];
-    const nextCenterContent = upsertCenterDateHeading(
-        nextCoreContent,
-        nextDate,
-        getDateHeadingSettings(view),
-    );
-    if (nextCenterContent !== nextCoreContent) {
+    const dateHeadingSettings = getDateHeadingSettings(view);
+    if (
+        getFirstNonEmptyLine(nextCoreContent) !==
+        buildCenterDateHeading(nextDate, dateHeadingSettings)
+    ) {
         updates.push({
             nodeId: nextCoreNodeId,
-            content: nextCenterContent,
+            content: upsertCenterDateHeading(
+                nextCoreContent,
+                nextDate,
+                dateHeadingSettings,
+            ),
         });
     }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveInitialTarget } from 'src/mandala-document/runtime/initial-target-resolver';
+import { createSectionLookupFromIndex } from 'src/mandala-document/runtime/section-lookup';
 import { buildSectionIndex } from 'src/mandala-document/runtime/section-index';
 
 const index = buildSectionIndex(
@@ -8,10 +9,11 @@ const index = buildSectionIndex(
     ),
 );
 
+const lookup = createSectionLookupFromIndex(index, () => null);
+
 const generic = {
     kind: 'generic' as const,
     targetSection: null,
-    hotCoreSections: new Set<string>(),
     notice: null,
     dayPlan: null,
 };
@@ -19,7 +21,7 @@ const generic = {
 describe('resolveInitialTarget', () => {
     it('prefers explicit jumps over day-plan and persisted state', () => {
         const result = resolveInitialTarget({
-            index,
+            lookup,
             profile: {
                 ...generic,
                 kind: 'day-plan',
@@ -39,7 +41,7 @@ describe('resolveInitialTarget', () => {
 
     it('uses today before persisted center for day plans', () => {
         const result = resolveInitialTarget({
-            index,
+            lookup,
             profile: {
                 ...generic,
                 kind: 'day-plan',
@@ -55,7 +57,7 @@ describe('resolveInitialTarget', () => {
 
     it('does not fall back when the day-plan target section is missing', () => {
         const result = resolveInitialTarget({
-            index,
+            lookup,
             profile: {
                 ...generic,
                 kind: 'day-plan',
@@ -70,7 +72,7 @@ describe('resolveInitialTarget', () => {
 
     it('falls back from invalid center to an existing active ancestor', () => {
         const result = resolveInitialTarget({
-            index,
+            lookup,
             profile: generic,
             persistedCenter: '9',
             persistedActive: '1.1',
@@ -85,7 +87,7 @@ describe('resolveInitialTarget', () => {
 
     it('falls back to the first root when persisted state is invalid', () => {
         const result = resolveInitialTarget({
-            index,
+            lookup,
             profile: generic,
             persistedCenter: '9',
             persistedActive: '9.1',

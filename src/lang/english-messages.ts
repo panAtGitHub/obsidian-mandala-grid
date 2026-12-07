@@ -26,6 +26,11 @@ export const englishMessages = {
     下一天: 'Next day',
     新建普通九宫格文件: 'Create a Mandala Grid note',
     '新建「日计划」九宫格文件': 'Create a day plan',
+    '日计划 · 补齐全年格子': 'Day plan: Fill missing cells for the year',
+    '已补齐 {0} 个格子。': 'Filled {0} missing cells.',
+    '全年格子已齐全。': 'All cells for the year are already present.',
+    '无法安全识别日计划结构。':
+        'Could not safely identify the day-plan structure.',
     更改当前九宫格文件设置: 'Change settings for this Mandala Grid note',
     '将当前核心九宫的 8 个标题写回「日计划」模板':
         "Save the current core's eight headings to the day-plan template",

@@ -1,4 +1,4 @@
-import { applyDayPlanSlotTitles } from 'src/obsidian/commands/helpers/apply-day-plan-slot-titles';
+import { buildSectionIndex } from 'src/mandala-document/runtime/section-index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, parseYaml } from 'obsidian';
 import type MandalaGrid from 'src/main';
@@ -134,6 +134,10 @@ describe('day-plan setup persistence', () => {
             '<!--section: 1.1-->\n### 接收太阳的能量，开心一天',
         );
         expect(f.process).toHaveBeenCalledTimes(1);
+        const index = buildSectionIndex(extractFrontmatter(f.markdown()).body);
+        expect(index.diagnostics.valid).toBe(true);
+        expect(index.canonicalOrderedIds).toHaveLength(365 * 9);
+        expect(f.markdown()).toContain('<!--section: 365.8-->\n### ');
     });
     it('copies only the second-level body preference on creation and leaves empty template slots blank', async () => {
         const f = fixture('', '## 模板：部分标题\n1: 阅读\n');
@@ -199,41 +203,5 @@ describe('day-plan setup persistence', () => {
         expect(await setupDayPlanMandalaFormat(f.plugin, f.file)).toBe(false);
         expect(f.markdown()).toBe(existing + 'New user content\n');
         expect(f.process).not.toHaveBeenCalled();
-    });
-});
-
-describe('applyDayPlanSlotTitles', () => {
-    it('seeds slot headings for the first core and the target day core', () => {
-        const body = [
-            '<!--section: 1-->',
-            '## 2027-01-01 周五',
-            '<!--section: 2-->',
-            '## 2027-01-02 周六',
-            '',
-        ].join('\n');
-
-        const next = applyDayPlanSlotTitles(
-            body,
-            ['1', '2'],
-            [
-                '接收太阳的能量，开心一天',
-                '09-12',
-                '12-14',
-                '14-16',
-                '16-18',
-                '18-19',
-                '19-21',
-                '睡觉准备',
-            ],
-        );
-
-        expect(next).toContain(
-            '<!--section: 1.1-->\n### 接收太阳的能量，开心一天',
-        );
-        expect(next).toContain('<!--section: 1.8-->\n### 睡觉准备');
-        expect(next).toContain(
-            '<!--section: 2.1-->\n### 接收太阳的能量，开心一天',
-        );
-        expect(next).toContain('<!--section: 2.8-->\n### 睡觉准备');
     });
 });

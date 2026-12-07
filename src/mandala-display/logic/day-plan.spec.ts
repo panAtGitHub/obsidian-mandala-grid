@@ -18,7 +18,6 @@ import {
     getEnglishCapitalizedWeekdayLabel,
     getEnglishFullWeekdayLabel,
     getEnglishShortWeekdayLabel,
-    getHotCoreSections,
     getWeekIndexInPlanYear,
     getStartOfWeekIsoDate,
     getWeekIsoDates,
@@ -34,7 +33,6 @@ import {
     posOfSectionWeek7x9,
     sectionFromDateInPlanYear,
     sectionAtCellWeek7x9,
-    shiftHotWindowToCore,
     toSlotsRecord,
     upsertCenterDateHeading,
     upsertSlotHeading,
@@ -348,22 +346,6 @@ describe('day-plan helpers', () => {
 
         expect(second).toBe(first);
         expect(changed).not.toBe(first);
-    });
-
-    it('builds hot core sections from week window', () => {
-        const sections = getHotCoreSections(
-            2026,
-            new Date('2026-02-10T08:00:00'),
-        );
-        expect(sections.has('41')).toBe(true);
-        expect(sections.has('43')).toBe(true);
-        expect(sections.has('45')).toBe(true);
-    });
-
-    it('shifts hot window around target core', () => {
-        const sections = shiftHotWindowToCore(2026, '120');
-        expect(sections.has('120')).toBe(true);
-        expect(sections.has('119')).toBe(true);
     });
 
     it('calculates week start and week dates for monday/sunday', () => {

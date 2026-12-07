@@ -184,41 +184,6 @@ export const getDayPlanDateHeadingSettings = (
         DEFAULT_DAY_PLAN_DATE_HEADING_SETTINGS.customTemplate,
 });
 
-export const getHotCoreSections = (
-    planYear: number,
-    date: Date = new Date(),
-    weekStart: WeekStart = 'monday',
-) => {
-    const total = daysInYear(planYear);
-    const day =
-        date.getFullYear() === planYear
-            ? dayOfYearFromDate(planYear, date.getMonth() + 1, date.getDate())
-            : 1;
-    const dateInPlan = new Date(Date.UTC(planYear, 0, day));
-    const weekStartDay = day - weekStartOffset(dateInPlan, weekStart);
-    const sections = new Set<string>();
-    for (let offset = 0; offset < 7; offset += 1) {
-        const candidate = weekStartDay + offset;
-        if (candidate < 1 || candidate > total) continue;
-        sections.add(String(candidate));
-    }
-    if (sections.size === 0) sections.add('1');
-    return sections;
-};
-
-export const shiftHotWindowToCore = (
-    planYear: number,
-    section: string,
-    weekStart: WeekStart = 'monday',
-) => {
-    const core = Number(normalizeCoreSection(section));
-    if (!Number.isInteger(core) || core < 1 || core > daysInYear(planYear)) {
-        return new Set<string>(['1']);
-    }
-    const dateInPlan = new Date(Date.UTC(planYear, 0, core));
-    return getHotCoreSections(planYear, dateInPlan, weekStart);
-};
-
 export const getChineseWeekdayLabel = (date: string) => {
     const weekday = resolveWeekdayIndex(date);
     return WEEKDAY_LABELS[weekday];

@@ -1,5 +1,22 @@
 import { parseSectionMarker } from 'src/mandala-document/engine/parse-section-marker';
 
+export const applyDayPlanTextEdits = (
+    body: string,
+    edits: Array<{ start: number; end: number; text: string }>,
+) => {
+    if (edits.length === 0) return body;
+    const parts: string[] = [];
+    let cursor = 0;
+    for (const { start, end, text } of edits.sort(
+        (a, b) => a.start - b.start,
+    )) {
+        parts.push(body.slice(cursor, start), text);
+        cursor = end;
+    }
+    parts.push(body.slice(cursor));
+    return parts.join('');
+};
+
 const findSectionIndex = (lines: string[], section: string) => {
     for (let i = 0; i < lines.length; i += 1) {
         const parsed = parseSectionMarker(lines[i]);
@@ -25,78 +42,4 @@ export const getSectionContent = (body: string, section: string) => {
             ? lines.slice(startIndex + 1)
             : lines.slice(startIndex + 1, endIndex);
     return contentLines.join('\n');
-};
-
-export const replaceSectionContent = (
-    body: string,
-    section: string,
-    content: string,
-) => {
-    const lines = body.split('\n');
-    const startIndex = findSectionIndex(lines, section);
-    if (startIndex === -1) return body;
-    const endIndex = findNextSectionIndex(lines, startIndex + 1);
-    const contentLines = content ? content.split('\n') : [''];
-    const deleteCount =
-        endIndex === -1 ? lines.length - startIndex - 1 : endIndex - startIndex - 1;
-    lines.splice(startIndex + 1, deleteCount, ...contentLines);
-    return lines.join('\n');
-};
-
-export const ensureSectionChildren = (
-    body: string,
-    section: string,
-    count: number,
-) => {
-    const lines = body.split('\n');
-    const startIndex = findSectionIndex(lines, section);
-    if (startIndex === -1) return body;
-
-    const endIndex = (() => {
-        for (let i = startIndex + 1; i < lines.length; i += 1) {
-            const parsed = parseSectionMarker(lines[i]);
-            if (!parsed) continue;
-            const full = parsed[2];
-            if (!full.startsWith(`${section}.`)) {
-                return i;
-            }
-        }
-        return lines.length;
-    })();
-
-    const existing = new Map<number, number>();
-    for (let i = startIndex + 1; i < endIndex; i += 1) {
-        const parsed = parseSectionMarker(lines[i]);
-        if (!parsed) continue;
-        const full = parsed[2];
-        if (!full.startsWith(`${section}.`)) continue;
-        const suffix = full.slice(section.length + 1);
-        if (suffix.includes('.')) continue;
-        const index = Number(suffix);
-        if (!Number.isNaN(index)) existing.set(index, i);
-    }
-
-    const insertions = new Map<number, string[]>();
-    for (let i = 1; i <= count; i += 1) {
-        if (existing.has(i)) continue;
-        let insertAt = endIndex;
-        for (let next = i + 1; next <= count; next += 1) {
-            const nextIndex = existing.get(next);
-            if (nextIndex !== undefined) {
-                insertAt = nextIndex;
-                break;
-            }
-        }
-        if (!insertions.has(insertAt)) insertions.set(insertAt, []);
-        insertions.get(insertAt)!.push(`<!--section: ${section}.${i}-->`, '');
-    }
-
-    const insertionPoints = Array.from(insertions.keys()).sort((a, b) => b - a);
-    for (const index of insertionPoints) {
-        const block = insertions.get(index);
-        if (!block || block.length === 0) continue;
-        lines.splice(index, 0, ...block);
-    }
-
-    return lines.join('\n');
 };

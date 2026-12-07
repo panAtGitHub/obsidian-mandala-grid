@@ -25,6 +25,7 @@ import {
 import {
     allSlotsFilled,
     buildCenterDateHeading,
+    buildSlotHeading,
     dateFromDayOfYear,
     dayOfYearFromDate,
     daysInYear,
@@ -36,7 +37,6 @@ import {
     getDayPlanDateHeadingSettings,
     normalizeSlotTitle,
     slotsRecordToArray,
-    upsertSlotHeading,
 } from 'src/mandala-display/logic/day-plan';
 import { getSectionContent } from 'src/mandala-display/logic/day-plan-sections';
 import { parseMandalaTemplates } from 'src/mandala-display/logic/mandala-templates';
@@ -49,7 +49,6 @@ import {
     openDayPlanYearInputModal,
 } from 'src/obsidian/modals/day-plan-setup-modal';
 import { logger } from 'src/shared/helpers/logger';
-import { applyDayPlanSlotTitles } from 'src/obsidian/commands/helpers/apply-day-plan-slot-titles';
 
 let isSettingUpDayPlan = false;
 
@@ -118,12 +117,10 @@ const getPlanDayFromToday = (planYear: number) => {
     return dayOfYearFromDate(planYear, month, day);
 };
 
-const createYearPlanBodyAsync = async (
+const createYearPlanBody = (
     planYear: number,
-    todaySection: number,
     slots: string[],
     dateHeadingSettings: ReturnType<typeof getDayPlanDateHeadingSettings>,
-    onProgress: (done: number, total: number) => void,
     existingBody: string,
 ) => {
     const existingSections = new Map<string, string[]>();
@@ -140,6 +137,18 @@ const createYearPlanBodyAsync = async (
     }
     const totalDays = daysInYear(planYear);
     const lines: string[] = [];
+    const descendantsBySlot = new Map<string, string[]>();
+    for (const section of existingSections.keys()) {
+        const parts = section.split('.');
+        if (parts.length <= 2) continue;
+        const slot = parts.slice(0, 2).join('.');
+        const descendants = descendantsBySlot.get(slot) ?? [];
+        descendants.push(section);
+        descendantsBySlot.set(slot, descendants);
+    }
+    const headings = slots.map((title) =>
+        title ? buildSlotHeading(title) : '',
+    );
     for (let day = 1; day <= totalDays; day += 1) {
         lines.push(`<!--section: ${day}-->`);
         lines.push(
@@ -158,28 +167,19 @@ const createYearPlanBodyAsync = async (
         if (previousCenter.some((line) => !!line.trim()))
             lines.push(...previousCenter);
         existingSections.delete(String(day));
-        const children = [...existingSections.keys()].filter((section) =>
-            section.startsWith(`${day}.`),
-        );
-        if (day === todaySection) {
-            for (let i = 1; i <= 8; i += 1)
-                if (!children.includes(`${day}.${i}`))
-                    children.push(`${day}.${i}`);
-        }
-        for (const section of children) {
+        for (let slot = 1; slot <= 8; slot += 1) {
+            const section = `${day}.${slot}`;
             lines.push(`<!--section: ${section}-->`);
             const previous = existingSections.get(section)?.join('\n') ?? '';
-            const slot = slots[Number(section.split('.')[1]) - 1];
-            lines.push(
-                previous.trim() || !slot?.trim()
-                    ? previous
-                    : upsertSlotHeading('', slot),
-            );
+            lines.push(previous.trim() ? previous : headings[slot - 1] ?? '');
             existingSections.delete(section);
-        }
-        if (day % 24 === 0 || day === totalDays) {
-            onProgress(day, totalDays);
-            await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+            for (const descendant of descendantsBySlot.get(section) ?? []) {
+                lines.push(
+                    `<!--section: ${descendant}-->`,
+                    ...(existingSections.get(descendant) ?? []),
+                );
+                existingSections.delete(descendant);
+            }
         }
     }
     for (const [section, sectionLines] of existingSections) {
@@ -282,6 +282,7 @@ export const setupDayPlanMandalaFormat = async (
                 effectiveSettings.general.dayPlanDateHeadingCustomTemplate,
         };
         const resolveInitialSlots = (selectedYear: number) => {
+            if (allSlotsFilled(planSlotsFromYaml)) return planSlotsFromYaml;
             const todaySection = String(getPlanDayFromToday(selectedYear));
             const sectionSlots = Array.from({ length: 8 }, (_, index) => {
                 const section = `${todaySection}.${index + 1}`;
@@ -292,11 +293,9 @@ export const setupDayPlanMandalaFormat = async (
                         .find((line) => line.trim().length > 0) ?? '';
                 return normalizeSlotTitle(firstLine);
             });
-            return allSlotsFilled(planSlotsFromYaml)
-                ? planSlotsFromYaml
-                : allSlotsFilled(sectionSlots)
-                  ? sectionSlots
-                  : Array.from({ length: 8 }, () => '');
+            return allSlotsFilled(sectionSlots)
+                ? sectionSlots
+                : Array.from({ length: 8 }, () => '');
         };
 
         const templates = await readTemplatesFromSettings(plugin);
@@ -391,7 +390,6 @@ export const setupDayPlanMandalaFormat = async (
             slots = manual.value.map((slot) => normalizeSlotTitle(slot));
         }
 
-        const todaySection = String(getPlanDayFromToday(selectedYear));
         const dateHeadingSettings = getDayPlanDateHeadingSettings({
             format: displayOptions.dateHeadingFormat,
             customTemplate:
@@ -404,14 +402,10 @@ export const setupDayPlanMandalaFormat = async (
 
         if (firstRun) {
             const generationStartMs = performance.now();
-            nextBody = await createYearPlanBodyAsync(
+            nextBody = createYearPlanBody(
                 selectedYear,
-                Number(todaySection),
                 slots,
                 dateHeadingSettings,
-                (done, total) => {
-                    new Notice(`正在生成：${done}/${total}`, 800);
-                },
                 body,
             );
             logger.debug('[perf][day-plan-setup] generate-year-body', {
@@ -421,11 +415,6 @@ export const setupDayPlanMandalaFormat = async (
                     (performance.now() - generationStartMs).toFixed(2),
                 ),
             });
-            nextBody = applyDayPlanSlotTitles(
-                nextBody,
-                ['1', todaySection],
-                slots,
-            );
         }
         if (
             dateHeadingSettings.format === 'custom' &&

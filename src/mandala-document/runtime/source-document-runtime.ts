@@ -1,18 +1,20 @@
 import {
     buildMandalaColumnsFromSections,
+    createStableNodeId,
     MANDALA_ROOT_GROUP_ID,
 } from 'src/mandala-document/engine/build-state';
 import type { DocumentState } from 'src/mandala-document/state/document-state-type';
 import {
     buildSectionIndex,
     getSectionContentFromRange,
+    readContentBounds,
     updateSectionIndexOffsets,
     type SectionIndex,
     type SectionRange,
 } from 'src/mandala-document/runtime/section-index';
 import type { SectionLookup } from 'src/mandala-document/runtime/section-lookup';
 import {
-    materializeThreeByThreeWorkingSet,
+    buildThreeByThreeSectionIds,
     materializeWorkingSet,
     type WorkingSet,
 } from 'src/mandala-document/runtime/working-set';
@@ -21,7 +23,10 @@ import {
     compareSectionIds,
     getParentSection,
 } from 'src/mandala-document/engine/section-utils';
-import { SECTION_MARKER_RE } from 'src/mandala-document/engine/parse-sections';
+import {
+    parseSections,
+    SECTION_MARKER_RE,
+} from 'src/mandala-document/engine/parse-sections';
 import { refreshGroupParentIds } from 'src/mandala-document/state/reducers/meta/refresh-group-parent-ids';
 
 export type SourceContentPatch = {
@@ -207,12 +212,15 @@ export const projectWorkingSetDocumentState = (
                 parentToChildrenSlots,
                 subtreeNonEmptyCountBySection:
                     buildWorkingSetSubtreeCounts(workingSet),
-                loadMetrics: {
-                    bytes: runtime.index.sourceBytes,
-                    sectionsCount: runtime.index.canonicalOrderedIds.length,
-                    parseMs: runtime.index.metrics.indexMs,
-                    buildMs: 0,
-                },
+                loadMetrics: runtime.builtIndex
+                    ? {
+                          bytes: runtime.builtIndex.sourceBytes,
+                          sectionsCount:
+                              runtime.builtIndex.canonicalOrderedIds.length,
+                          parseMs: runtime.builtIndex.metrics.indexMs,
+                          buildMs: 0,
+                      }
+                    : null,
             },
         },
     };
@@ -222,15 +230,22 @@ export const projectWorkingSetDocumentState = (
 
 export class MandalaSourceRuntime implements SectionLookup {
     private currentSource: string;
-    private currentIndex: SectionIndex;
+    private currentIndex: SectionIndex | null = null;
     private currentRevision: number;
+    private readonly visibleRanges = new Map<string, SectionRange>();
+    private readonly visibleSectionToNode = new Map<string, string>();
+    private readonly visibleNodeToSection = new Map<string, string>();
+    private readonly usedVisibleNodeIds = new Set<string>();
 
-    constructor(source: string, sourceRevision = 0) {
+    constructor(
+        source: string,
+        sourceRevision = 0,
+        private readonly dayPlanDays = 0,
+    ) {
         this.currentSource = source;
         this.currentRevision = sourceRevision;
-        this.currentIndex = buildSectionIndex(source, {
-            sourceRevision,
-        });
+        if (!dayPlanDays)
+            this.currentIndex = buildSectionIndex(source, { sourceRevision });
     }
 
     get source() {
@@ -238,6 +253,19 @@ export class MandalaSourceRuntime implements SectionLookup {
     }
 
     get index() {
+        if (this.currentIndex) return this.currentIndex;
+        this.currentIndex = buildSectionIndex(this.currentSource, {
+            sourceRevision: this.currentRevision,
+            visibleNodeIds: this.visibleSectionToNode,
+        });
+        this.visibleRanges.clear();
+        this.visibleSectionToNode.clear();
+        this.visibleNodeToSection.clear();
+        this.usedVisibleNodeIds.clear();
+        return this.currentIndex;
+    }
+
+    get builtIndex() {
         return this.currentIndex;
     }
 
@@ -250,44 +278,139 @@ export class MandalaSourceRuntime implements SectionLookup {
     }
 
     getRange(sectionId: string) {
-        return this.currentIndex.byId.get(sectionId) ?? null;
+        if (this.currentIndex)
+            return this.currentIndex.byId.get(sectionId) ?? null;
+        const cached = this.visibleRanges.get(sectionId);
+        if (cached) return cached;
+        const day = sectionId.split('.')[0];
+        if (this.readDay(day)) {
+            const range = this.visibleRanges.get(sectionId);
+            if (range) return range;
+        }
+        return this.index.byId.get(sectionId) ?? null;
+    }
+
+    private readDay(day: string) {
+        if (this.visibleRanges.has(day)) return true;
+        const dayNumber = Number(day);
+        if (
+            !Number.isInteger(dayNumber) ||
+            dayNumber < 1 ||
+            dayNumber > this.dayPlanDays
+        )
+            return false;
+        const marker = `<!--section: ${day}-->`;
+        const previousDayEnd = this.visibleRanges.get(
+            `${dayNumber - 1}.8`,
+        )?.sectionEnd;
+        const start = this.currentSource.indexOf(marker, previousDayEnd);
+        if (
+            start < 0 ||
+            this.currentSource.indexOf(marker, start + marker.length) >= 0
+        )
+            return false;
+        const end =
+            dayNumber === this.dayPlanDays
+                ? this.currentSource.length
+                : this.currentSource.indexOf(
+                      `<!--section: ${dayNumber + 1}-->`,
+                      start + marker.length,
+                  );
+        if (end < 0) return false;
+        const sections = parseSections(
+            this.currentSource.slice(start, end),
+        ).sections;
+        const expected = buildThreeByThreeSectionIds(day);
+        if (
+            sections.length !== expected.length ||
+            sections.some((section, i) => section.id !== expected[i])
+        )
+            return false;
+
+        sections.forEach(({ id, markerStart, markerEnd }, i) => {
+            const sectionEnd = sections[i + 1]
+                ? start + sections[i + 1].markerStart
+                : end;
+            const absoluteMarkerEnd = start + markerEnd;
+            const nodeId = createStableNodeId(id, this.usedVisibleNodeIds);
+            this.visibleRanges.set(id, {
+                id,
+                markerStart: start + markerStart,
+                markerEnd: absoluteMarkerEnd,
+                sectionEnd,
+                ...readContentBounds(
+                    this.currentSource,
+                    absoluteMarkerEnd,
+                    sectionEnd,
+                ),
+                depth: i ? 2 : 1,
+                parentId: i ? day : null,
+                slot: i ? (i as SectionRange['slot']) : null,
+            });
+            this.visibleSectionToNode.set(id, nodeId);
+            this.visibleNodeToSection.set(nodeId, id);
+        });
+        return true;
     }
 
     getContent(sectionId: string) {
         return getSectionContentFromRange(
             this.currentSource,
-            this.currentIndex.byId.get(sectionId),
+            this.getRange(sectionId) ?? undefined,
         );
     }
 
     has(sectionId: string) {
-        return this.currentIndex.byId.has(sectionId);
+        return this.getRange(sectionId) !== null;
     }
 
     getNodeId(sectionId: string) {
-        return this.currentIndex.sectionToNodeId.get(sectionId) ?? null;
+        if (!this.has(sectionId)) return null;
+        return (
+            (
+                this.currentIndex?.sectionToNodeId ?? this.visibleSectionToNode
+            ).get(sectionId) ?? null
+        );
     }
 
     getSectionId(nodeId: string) {
-        return this.currentIndex.nodeIdToSection.get(nodeId) ?? null;
+        if (!nodeId) return null;
+        return this.currentIndex
+            ? this.currentIndex.nodeIdToSection.get(nodeId) ?? null
+            : this.visibleNodeToSection.get(nodeId) ??
+                  this.index.nodeIdToSection.get(nodeId) ??
+                  null;
     }
 
     getSectionIds() {
-        return this.currentIndex.canonicalOrderedIds;
+        return this.index.canonicalOrderedIds;
     }
 
     getRootSections() {
-        return this.currentIndex.rootIds;
+        return (
+            this.currentIndex?.rootIds ??
+            Array.from({ length: this.dayPlanDays }, (_, i) => String(i + 1))
+        );
     }
 
     getParent(sectionId: string) {
-        return this.currentIndex.byId.get(sectionId)?.parentId ?? null;
+        return this.getRange(sectionId)?.parentId ?? null;
     }
 
     getDirectChild(parentSection: string, slot: number) {
-        const children =
-            this.currentIndex.childrenSlotsByParent.get(parentSection);
-        return children?.[slot as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8] ?? null;
+        const childSlot = slot as NonNullable<SectionRange['slot']>;
+        if (this.currentIndex)
+            return (
+                this.currentIndex.childrenSlotsByParent.get(parentSection)?.[
+                    childSlot
+                ] ?? null
+            );
+        const section = `${parentSection}.${slot}`;
+        return this.has(section)
+            ? section
+            : this.builtIndex?.childrenSlotsByParent.get(parentSection)?.[
+                  childSlot
+              ] ?? null;
     }
 
     hasAllDirectSlots(parentSection: string) {
@@ -300,14 +423,15 @@ export class MandalaSourceRuntime implements SectionLookup {
     retainNodeIds(sectionIdMap: Record<string, string>) {
         const sectionToNodeId = new Map<string, string>();
         const nodeIdToSection = new Map<string, string>();
-        for (const section of this.currentIndex.canonicalOrderedIds) {
+        const index = this.index;
+        for (const section of index.canonicalOrderedIds) {
             const nodeId = sectionIdMap[section];
             if (!nodeId || nodeIdToSection.has(nodeId)) return false;
             sectionToNodeId.set(section, nodeId);
             nodeIdToSection.set(nodeId, section);
         }
         this.currentIndex = {
-            ...this.currentIndex,
+            ...index,
             sectionToNodeId,
             nodeIdToSection,
         };
@@ -316,18 +440,13 @@ export class MandalaSourceRuntime implements SectionLookup {
 
     materialize(sectionIds: Iterable<string>) {
         return materializeWorkingSet({
-            source: this.currentSource,
-            index: this.currentIndex,
             sectionIds,
+            lookup: this,
         });
     }
 
     materializeThreeByThree(centerSection: string) {
-        return materializeThreeByThreeWorkingSet({
-            source: this.currentSource,
-            index: this.currentIndex,
-            centerSection,
-        });
+        return this.materialize(buildThreeByThreeSectionIds(centerSection));
     }
 
     replaceSourceFromExternal(source: string) {
@@ -349,13 +468,14 @@ export class MandalaSourceRuntime implements SectionLookup {
                 this.currentRevision,
             );
         }
-        if (!this.currentIndex.diagnostics.valid || patches.length === 0) {
+        const index = this.index;
+        if (!index.diagnostics.valid || patches.length === 0) {
             return null;
         }
 
         const uniquePatches = new Map<string, string>();
         for (const patch of patches) {
-            if (!this.currentIndex.byId.has(patch.sectionId)) return null;
+            if (!index.byId.has(patch.sectionId)) return null;
             uniquePatches.set(patch.sectionId, patch.content);
         }
 
@@ -363,7 +483,7 @@ export class MandalaSourceRuntime implements SectionLookup {
             .map(([sectionId, content]) => ({
                 sectionId,
                 content,
-                range: this.currentIndex.byId.get(sectionId),
+                range: index.byId.get(sectionId),
             }))
             .filter(
                 (
@@ -403,7 +523,7 @@ export class MandalaSourceRuntime implements SectionLookup {
                 encoder.encode(oldRange).length;
         }
 
-        const previousBytes = this.currentIndex.sourceBytes;
+        const previousBytes = index.sourceBytes;
         const nextRevision = this.currentRevision + 1;
         const changesMarkers = ranges.some((entry) =>
             new RegExp(SECTION_MARKER_RE.source).test(entry.content),
@@ -411,7 +531,7 @@ export class MandalaSourceRuntime implements SectionLookup {
         const nextIndex = changesMarkers
             ? buildSectionIndex(nextSource, { sourceRevision: nextRevision })
             : updateSectionIndexOffsets({
-                  index: this.currentIndex,
+                  index,
                   source: nextSource,
                   characterDeltas,
                   bytesDelta,
@@ -443,16 +563,15 @@ export class MandalaSourceRuntime implements SectionLookup {
                 this.currentRevision,
             );
         }
-        if (!this.currentIndex.diagnostics.valid) return null;
+        const index = this.index;
+        if (!index.diagnostics.valid) return null;
 
         const desiredIds = Object.keys(state.sections.section_id).sort(
             compareSectionIds,
         );
         if (desiredIds.length === 0) return null;
 
-        const currentIds = Array.from(
-            new Set(this.currentIndex.sourceOrderedIds),
-        );
+        const currentIds = Array.from(new Set(index.sourceOrderedIds));
         const desiredSet = new Set(desiredIds);
         const currentSet = new Set(currentIds);
         const removedIds = currentIds.filter(
@@ -466,7 +585,7 @@ export class MandalaSourceRuntime implements SectionLookup {
 
         for (const sectionId of currentIds) {
             if (!desiredSet.has(sectionId)) continue;
-            const range = this.currentIndex.byId.get(sectionId);
+            const range = index.byId.get(sectionId);
             const nodeId = state.sections.section_id[sectionId];
             if (!range || !nodeId) return null;
             const nextContent = state.document.content[nodeId]?.content ?? '';
@@ -498,12 +617,12 @@ export class MandalaSourceRuntime implements SectionLookup {
                 ),
         );
         for (const sectionId of removedRoots) {
-            const range = this.currentIndex.byId.get(sectionId);
+            const range = index.byId.get(sectionId);
             if (!range) return null;
             operations.push({
                 start: range.markerStart,
                 end: resolveSubtreeEnd(
-                    this.currentIndex,
+                    index,
                     sectionId,
                     this.currentSource.length,
                 ),
@@ -533,7 +652,7 @@ export class MandalaSourceRuntime implements SectionLookup {
                 .slice(desiredPosition + 1)
                 .find((candidate) => retainedSet.has(candidate));
             const insertAt = nextRetained
-                ? this.currentIndex.byId.get(nextRetained)?.markerStart
+                ? index.byId.get(nextRetained)?.markerStart
                 : this.currentSource.length;
             if (insertAt === undefined) return null;
             const group = insertions.get(insertAt) ?? [];
@@ -551,7 +670,7 @@ export class MandalaSourceRuntime implements SectionLookup {
                 .find((candidate) => retainedSet.has(candidate));
             const lineEnding = resolveSourceLineEnding(this.currentSource);
             const previousRange = previousRetained
-                ? this.currentIndex.byId.get(previousRetained)
+                ? index.byId.get(previousRetained)
                 : undefined;
             const hasSeparatorBefore = previousRange
                 ? this.currentSource

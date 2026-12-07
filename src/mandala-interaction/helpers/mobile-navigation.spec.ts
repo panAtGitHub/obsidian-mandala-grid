@@ -44,7 +44,6 @@ describe('mobile-navigation', () => {
         const viewDispatch = vi.fn();
         const view = {
             mandalaMode: '3x3',
-            dayPlanHotCores: new Set<string>(),
             documentStore: {
                 getValue: () => documentState,
                 dispatch: vi.fn(),
@@ -101,7 +100,6 @@ describe('mobile-navigation', () => {
         const viewDispatch = vi.fn();
         const view = {
             mandalaMode: '3x3',
-            dayPlanHotCores: new Set<string>(),
             documentStore: {
                 getValue: () => documentState,
                 dispatch: vi.fn(),

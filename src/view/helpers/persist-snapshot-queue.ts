@@ -6,7 +6,13 @@ import {
 
 type PendingSave =
     | { kind: 'structure'; data: string; mutation: StructuralMutation }
-    | { kind: 'sections'; edits: SectionContentEdit[] };
+    | {
+          kind: 'sections';
+          edits: SectionContentEdit[];
+          prepared?: PreparedSectionSave;
+      };
+
+export type PreparedSectionSave = { before: string; after: string };
 
 type PersistSnapshotQueueOptions = {
     delayMs: number;
@@ -18,6 +24,7 @@ type PersistSnapshotQueueOptions = {
     persistSections: (
         path: string,
         edits: SectionContentEdit[],
+        prepared?: PreparedSectionSave,
     ) => Promise<void>;
     onError?: (args: {
         path: string;
@@ -52,7 +59,11 @@ export class PersistSnapshotQueue {
         this.schedule(path);
     }
 
-    queueSections(path: string, edits: SectionContentEdit[]) {
+    queueSections(
+        path: string,
+        edits: SectionContentEdit[],
+        prepared?: PreparedSectionSave,
+    ) {
         if (edits.length === 0) return;
         const pending = this.pendingSnapshots.get(path) ?? [];
         const last = pending.at(-1);
@@ -68,6 +79,12 @@ export class PersistSnapshotQueue {
                 return previous?.after === edit.before;
             });
         if (canMerge && last.kind === 'sections') {
+            last.prepared =
+                last.prepared &&
+                prepared &&
+                last.prepared.after === prepared.before
+                    ? { before: last.prepared.before, after: prepared.after }
+                    : undefined;
             for (const edit of edits) {
                 const previous = last.edits.find(
                     (item) => item.sectionId === edit.sectionId,
@@ -78,6 +95,7 @@ export class PersistSnapshotQueue {
             pending.push({
                 kind: 'sections',
                 edits: edits.map((edit) => ({ ...edit })),
+                prepared,
             });
         }
         this.pendingSnapshots.set(path, pending);
@@ -128,10 +146,18 @@ export class PersistSnapshotQueue {
                             );
                         }
                         if (snapshot.kind === 'sections') {
-                            await this.options.persistSections(
-                                path,
-                                snapshot.edits,
-                            );
+                            if (snapshot.prepared) {
+                                await this.options.persistSections(
+                                    path,
+                                    snapshot.edits,
+                                    snapshot.prepared,
+                                );
+                            } else {
+                                await this.options.persistSections(
+                                    path,
+                                    snapshot.edits,
+                                );
+                            }
                         } else {
                             await this.options.persistStructure(
                                 path,

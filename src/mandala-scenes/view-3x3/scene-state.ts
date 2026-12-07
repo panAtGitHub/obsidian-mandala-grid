@@ -73,6 +73,7 @@ export const syncThreeByThreeSubgridState = ({
 
     if (
         allowSubgridExpansion &&
+        !sectionLookup &&
         mode === '3x3' &&
         subgridTheme &&
         canExpandThreeByThreeChildren(view, subgridTheme) &&
@@ -80,21 +81,15 @@ export const syncThreeByThreeSubgridState = ({
     ) {
         const themeNodeId = sectionToNodeId[subgridTheme];
         if (themeNodeId) {
-            const childGroup = sectionLookup
-                ? null
-                : findChildGroup(documentState.document.columns, themeNodeId);
-            const childCount = sectionLookup
-                ? Array.from({ length: 8 }, (_, index) =>
-                      sectionLookup.getDirectChild(subgridTheme, index + 1),
-                  ).filter(Boolean).length
-                : childGroup?.nodes.length ?? 0;
-            const missingChildSections = sectionLookup
-                ? !sectionLookup.hasAllDirectSlots(subgridTheme)
-                : !hasAllThreeByThreeChildSections(
-                      subgridTheme,
-                      sectionToNodeId,
-                  );
-            if (!sectionLookup && (childCount < 8 || missingChildSections)) {
+            const childGroup = findChildGroup(
+                documentState.document.columns,
+                themeNodeId,
+            );
+            const missingChildSections = !hasAllThreeByThreeChildSections(
+                subgridTheme,
+                sectionToNodeId,
+            );
+            if ((childGroup?.nodes.length ?? 0) < 8 || missingChildSections) {
                 ensureChildrenForSection(view, subgridTheme);
             }
         }
