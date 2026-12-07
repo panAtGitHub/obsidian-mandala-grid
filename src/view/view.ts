@@ -621,11 +621,13 @@ export class MandalaView extends TextFileView {
 
         let next: DayPlanComparisonState;
         if (side) {
+            const from = { ...comparison, focusedSide: side };
             next = navigateDayPlanComparisonToDate(
-                { ...comparison, focusedSide: side },
+                from,
                 dayPlan.year,
                 targetDate,
             );
+            if (next === from) return false;
         } else if (
             comparison.leftDate === targetDate &&
             comparison.rightDate === targetDate
@@ -2671,14 +2673,8 @@ export class MandalaView extends TextFileView {
             );
             return false;
         }
-        const comparison = this.dayPlanComparison;
-        const independentSide =
-            comparison?.mode === 'free' && !comparison.locked
-                ? side
-                : undefined;
-        if (side && !independentSide) this.focusDayPlanComparisonSide(side);
         closeNodeEditor(this);
-        this.focusMandalaSection(navigation.targetSection, independentSide);
+        this.focusMandalaSection(navigation.targetSection, side);
         return true;
     }
 

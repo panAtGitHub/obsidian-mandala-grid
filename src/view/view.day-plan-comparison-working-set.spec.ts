@@ -22,7 +22,7 @@ import { Store } from 'src/shared/store/store';
 import type { DayPlanComparisonState } from 'src/stores/view/view-state-type';
 
 const buildDayPlanSource = () =>
-    ['334', '340', '341', '342']
+    ['311', '334', '340', '341', '342', '348', '364', '365']
         .flatMap((theme) => [
             `<!--section: ${theme}-->${theme}`,
             ...Array.from(
@@ -181,5 +181,57 @@ describe('day-plan comparison working set', () => {
             rightDate: todayDate,
             focusedSide: 'right',
         });
+    });
+
+    it.each([
+        { mode: 'week', side: 'left', left: '2026-12-07', right: '2026-12-14' },
+        {
+            mode: 'month',
+            side: 'right',
+            left: '2026-11-07',
+            right: '2026-12-07',
+        },
+        { mode: 'free', side: 'left', left: '2026-12-07', right: '2026-12-08' },
+    ] as const)(
+        'anchors a locked $mode jump to today on the clicked $side pane',
+        ({ mode, side, left, right }) => {
+            const previousDate = mode === 'week' ? '2026-11-30' : yesterdayDate;
+            const { view, viewState, runtime } = createHost({
+                ...initialComparison,
+                leftDate: side === 'left' ? previousDate : todayDate,
+                rightDate: side === 'right' ? previousDate : todayDate,
+                focusedSide: side === 'left' ? 'right' : 'left',
+                mode,
+                locked: true,
+            });
+            expect(view.focusDayPlanToday(today, side)).toBe(true);
+            expect(view.dayPlanComparison).toEqual({
+                leftDate: left,
+                rightDate: right,
+                mode,
+                locked: true,
+                focusedSide: side,
+            });
+            expect(viewState.document.activeNode).toBe(
+                runtime.getNodeId('341'),
+            );
+        },
+    );
+
+    it('keeps both dates and focus when a linked jump would leave the year', () => {
+        const comparison = {
+            ...initialComparison,
+            leftDate: '2026-12-30',
+            rightDate: '2026-12-31',
+            locked: true,
+        };
+        const { view, runtime, viewState } = createHost(comparison);
+        view.materializeWorkingSet('365');
+        viewState.document.activeNode = runtime.getNodeId('365.1')!;
+
+        view.focusDayPlanToday(new Date(2026, 11, 31), 'left');
+
+        expect(view.dayPlanComparison).toEqual(comparison);
+        expect(viewState.document.activeNode).toBe(runtime.getNodeId('365.1'));
     });
 });
