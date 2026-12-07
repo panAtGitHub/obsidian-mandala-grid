@@ -147,12 +147,12 @@
 
     const comparisonModes = ['free', 'week', 'month'] as const;
     const comparisonModeLabels = {
-        free: '自由对比',
+        free: '昨日与今日对比',
         week: '每周同日',
         month: '每月同日',
     } as const;
     const comparisonModeText = {
-        free: '自由',
+        free: '昨日·今日',
         week: '周',
         month: '月',
     } as const;
