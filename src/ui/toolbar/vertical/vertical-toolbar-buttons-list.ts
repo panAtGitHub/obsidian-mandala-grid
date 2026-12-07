@@ -7,7 +7,7 @@ import { ToolbarButton } from 'src/ui/toolbar/vertical/config/vertical-toolbar-b
 import { lang } from 'src/lang/lang';
 import { PanelRight, ArrowLeftCircle, ArrowRightCircle } from 'lucide-svelte';
 import { CustomIcon } from 'src/shared/helpers/load-custom-icons';
-import { jumpCoreTheme } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/jump-core-theme';
+import { navigateSharedViewUnit } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/navigate-shared-view-unit';
 
 export type ToolbarButtonsGroup = {
     id: string;
@@ -36,13 +36,13 @@ export const VerticalToolbarButtonsList = (view: MandalaView) => {
                     },
                     {
                         label: lang.hk_jump_core_prev,
-                        onClick: () => jumpCoreTheme(view, 'up'),
+                        onClick: () => navigateSharedViewUnit(view, 'prev'),
                         icon: ArrowLeftCircle,
                         id: 'jump-core-prev' as unknown as ToolbarButton,
                     },
                     {
                         label: lang.hk_jump_core_next,
-                        onClick: () => jumpCoreTheme(view, 'down'),
+                        onClick: () => navigateSharedViewUnit(view, 'next'),
                         icon: ArrowRightCircle,
                         id: 'jump-core-next' as unknown as ToolbarButton,
                     },

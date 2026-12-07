@@ -1,6 +1,6 @@
 import { MenuItemObject } from 'src/obsidian/context-menu/render-context-menu';
 import { lang } from 'src/lang/lang';
-import { jumpCoreTheme } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/jump-core-theme';
+import { navigateSharedViewUnit } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/navigate-shared-view-unit';
 import { MandalaView } from 'src/view/view';
 
 export const createCoreJumpMenuItems = (
@@ -19,19 +19,19 @@ export const createCoreJumpMenuItems = (
     if (!core || Number.isNaN(coreNumber)) return [];
 
     const canJumpNext = true;
-    const canJumpPrev = coreNumber > 1;
+    const canJumpPrev = view.dayPlanComparison || coreNumber > 1;
 
     return [
         {
             title: lang.hk_jump_core_next,
             icon: 'arrow-down',
-            action: () => jumpCoreTheme(view, 'down'),
+            action: () => navigateSharedViewUnit(view, 'next'),
             disabled: !canJumpNext,
         },
         {
             title: lang.hk_jump_core_prev,
             icon: 'arrow-up',
-            action: () => jumpCoreTheme(view, 'up'),
+            action: () => navigateSharedViewUnit(view, 'prev'),
             disabled: !canJumpPrev,
         },
     ];

@@ -100,4 +100,14 @@ describe('tryMandala3x3Navigation in day-plan comparison', () => {
         expect(host.focusDayPlanComparisonSide).toHaveBeenCalledWith('left');
         expect(host.getActiveNodeId()).toBe(`node:340.${rightEdgeSlot}`);
     });
+
+    it('updates the date focus when the active node is already in the other grid', () => {
+        const activeSection = `341.${leftEdgeSlot}`;
+        const host = createView(activeSection);
+
+        expect(tryMandala3x3Navigation(host.view, 'right')).toBe(true);
+
+        expect(host.focusDayPlanComparisonSide).toHaveBeenCalledWith('right');
+        expect(host.getActiveNodeId()).toBe('node:341');
+    });
 });

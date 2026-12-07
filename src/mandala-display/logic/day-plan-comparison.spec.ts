@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     createInitialDayPlanComparison,
     navigateDayPlanComparison,
+    navigateDayPlanComparisonToDate,
     setDayPlanComparisonMode,
     type DayPlanComparisonState,
 } from 'src/mandala-display/logic/day-plan-comparison';
@@ -53,6 +54,27 @@ describe('day-plan comparison', () => {
             leftDate: '2026-11-07',
             rightDate: '2026-12-07',
         });
+
+        const leftFocused = {
+            ...initial,
+            leftDate: '2026-05-10',
+            rightDate: '2026-05-11',
+            focusedSide: 'left' as const,
+        };
+        expect(
+            setDayPlanComparisonMode(leftFocused, 2026, 'week'),
+        ).toMatchObject({
+            leftDate: '2026-05-10',
+            rightDate: '2026-05-17',
+            focusedSide: 'left',
+        });
+        expect(
+            setDayPlanComparisonMode(leftFocused, 2026, 'month'),
+        ).toMatchObject({
+            leftDate: '2026-05-10',
+            rightDate: '2026-06-10',
+            focusedSide: 'left',
+        });
     });
 
     it('walks the long month after a short month and reverses', () => {
@@ -81,12 +103,65 @@ describe('day-plan comparison', () => {
 
     it('does not move past the current plan year', () => {
         const state = locked({
-            leftDate: '2026-11-30',
+            leftDate: '2026-11-29',
             rightDate: '2026-12-31',
             mode: 'month',
             locked: false,
             focusedSide: 'right',
         });
         expect(navigateDayPlanComparison(state, 2026, 'next')).toEqual(state);
+    });
+
+    it('re-aligns a scattered locked pair from the focused side', () => {
+        const rightFocused = locked({
+            leftDate: '2026-05-10',
+            rightDate: '2026-06-12',
+            mode: 'month',
+            locked: false,
+            focusedSide: 'right',
+        });
+        expect(
+            navigateDayPlanComparison(rightFocused, 2026, 'next'),
+        ).toMatchObject({
+            leftDate: '2026-05-13',
+            rightDate: '2026-06-13',
+            focusedSide: 'right',
+        });
+
+        const leftFocused = { ...rightFocused, focusedSide: 'left' as const };
+        expect(
+            navigateDayPlanComparison(leftFocused, 2026, 'next'),
+        ).toMatchObject({
+            leftDate: '2026-05-11',
+            rightDate: '2026-06-11',
+            focusedSide: 'left',
+        });
+    });
+
+    it('locates a date while preserving the configured lock behavior', () => {
+        const free = {
+            leftDate: '2026-05-10',
+            rightDate: '2026-05-12',
+            mode: 'free' as const,
+            locked: false,
+            focusedSide: 'left' as const,
+        };
+        expect(
+            navigateDayPlanComparisonToDate(free, 2026, '2026-05-20'),
+        ).toMatchObject({
+            leftDate: '2026-05-20',
+            rightDate: '2026-05-12',
+        });
+
+        expect(
+            navigateDayPlanComparisonToDate(
+                { ...free, locked: true },
+                2026,
+                '2026-05-20',
+            ),
+        ).toMatchObject({
+            leftDate: '2026-05-20',
+            rightDate: '2026-05-22',
+        });
     });
 });

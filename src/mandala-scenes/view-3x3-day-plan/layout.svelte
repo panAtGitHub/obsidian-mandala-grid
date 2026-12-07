@@ -46,7 +46,6 @@
 
     type DisplayPanel = {
         side: 'single' | 'left' | 'right';
-        date: string | null;
         theme: string;
         cells: ThreeByThreeCellViewModel[];
     };
@@ -55,18 +54,16 @@
         ? [
               {
                   side: 'left' as const,
-                  date: dayPlanComparison.left.date,
                   theme: dayPlanComparison.left.theme,
                   cells: dayPlanComparison.left.cells,
               },
               {
                   side: 'right' as const,
-                  date: dayPlanComparison.right.date,
                   theme: dayPlanComparison.right.theme,
                   cells: dayPlanComparison.right.cells,
               },
           ]
-        : [{ side: 'single' as const, date: null, theme, cells }];
+        : [{ side: 'single' as const, theme, cells }];
 
     const focusPanel = (side: DisplayPanel['side']) => {
         if (side !== 'single') dayPlanComparison?.onFocusSide(side);
@@ -101,7 +98,6 @@
     {#each displayPanels as panel (panel.side)}
         <section
             class="day-plan-panel"
-            aria-label={panel.date ?? undefined}
             on:pointerdown={() => focusPanel(panel.side)}
             on:focusin={() => focusPanel(panel.side)}
         >
@@ -129,6 +125,11 @@
                             <MandalaCard
                                 viewModel={cell.cardViewModel}
                                 uiState={cell.cardUiState}
+                                domId={dayPlanComparison &&
+                                panel.side !==
+                                    dayPlanComparison.state.focusedSide
+                                    ? `day-plan-${panel.side}-${cell.cardViewModel.nodeId}`
+                                    : undefined}
                                 {themeSnapshot}
                                 onMobileDoubleClick={onMobileCardDoubleClick}
                             />

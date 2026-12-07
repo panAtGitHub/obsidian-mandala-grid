@@ -39,7 +39,8 @@ export const tryMandala3x3Navigation = (
             view.resolveDayPlanComparisonTheme(comparison.leftDate),
             view.resolveDayPlanComparisonTheme(comparison.rightDate),
         ];
-        let panel = comparison.focusedSide === 'left' ? 0 : 1;
+        const focusedPanel = comparison.focusedSide === 'left' ? 0 : 1;
+        let panel = focusedPanel;
         const resolvePosition = (theme: string) => {
             if (activeSectionRaw === theme) return { row: 1, col: 1 };
             if (!activeSectionRaw.startsWith(`${theme}.`)) return null;
@@ -85,7 +86,7 @@ export const tryMandala3x3Navigation = (
         const nextNodeId = docState.sections.section_id[nextSection];
         if (!nextNodeId) return true;
 
-        if (nextPanel !== panel) {
+        if (nextPanel !== focusedPanel) {
             view.focusDayPlanComparisonSide(nextPanel === 0 ? 'left' : 'right');
         }
         if (options?.extendSelection) {

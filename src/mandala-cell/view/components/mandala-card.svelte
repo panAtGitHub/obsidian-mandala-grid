@@ -28,6 +28,7 @@
 
     export let viewModel: MandalaCardViewModel;
     export let uiState: MandalaCardUiState;
+    export let domId: string | undefined = undefined;
     export let themeSnapshot: MandalaThemeSnapshot | undefined = undefined;
     export let onMobileDoubleClick: MandalaCardMobileDoubleClickHandler | null =
         null;
@@ -148,7 +149,7 @@
     class:mandala-card--swap-target={isSwapTargetNode($swapState, nodeId)}
     class:mandala-card--swap-disabled={isSwapDisabledNode($swapState, nodeId)}
     class:is-floating-mobile={renderModel.isFloatingMobile}
-    id={nodeId}
+    id={domId ?? nodeId}
     style={detachInactiveSurface ? undefined : renderModel.cardStyle}
     on:mousedown={handleCardMouseDown}
     on:touchstart={handleCardTouchStart}

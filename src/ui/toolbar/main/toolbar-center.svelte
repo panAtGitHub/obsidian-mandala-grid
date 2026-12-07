@@ -306,6 +306,7 @@
             </Button>
             <Button
                 active={$dayPlanComparison.locked}
+                pressed={$dayPlanComparison.locked}
                 classes="topbar-button"
                 label={$dayPlanComparison.locked
                     ? tx('解锁日期')

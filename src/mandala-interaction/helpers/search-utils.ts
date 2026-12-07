@@ -62,17 +62,21 @@ export function previewSearchResult(section: string, view: MandalaView): void {
 
     if (!nodeId) return;
 
-    const theme = resolveNearestThreeByThreeCenterTheme(view, self);
-    // 1. 设置 subgrid theme
-    view.viewStore.dispatch({
-        type: 'view/mandala/subgrid/enter',
-        payload: { theme },
-    });
+    if (view.dayPlanComparison) {
+        if (!view.navigateDayPlanComparisonToSection(self)) return;
+    } else {
+        const theme = resolveNearestThreeByThreeCenterTheme(view, self);
+        view.viewStore.dispatch({
+            type: 'view/mandala/subgrid/enter',
+            payload: { theme },
+        });
+    }
 
-    // 2. 激活目标节点（使用 mouse-silent 不记录历史）
+    const targetNodeId =
+        view.documentStore.getValue().sections.section_id[self] ?? nodeId;
     view.viewStore.dispatch({
         type: 'view/set-active-node/mouse-silent',
-        payload: { id: nodeId },
+        payload: { id: targetNodeId },
     });
 }
 
@@ -93,17 +97,21 @@ export function navigateToSearchResult(
         return false;
     }
 
-    const theme = resolveNearestThreeByThreeCenterTheme(view, self);
-    // 1. 设置 subgrid theme
-    view.viewStore.dispatch({
-        type: 'view/mandala/subgrid/enter',
-        payload: { theme },
-    });
+    if (view.dayPlanComparison) {
+        if (!view.navigateDayPlanComparisonToSection(self)) return false;
+    } else {
+        const theme = resolveNearestThreeByThreeCenterTheme(view, self);
+        view.viewStore.dispatch({
+            type: 'view/mandala/subgrid/enter',
+            payload: { theme },
+        });
+    }
 
-    // 2. 激活目标节点（使用 search 类型表明是搜索触发）
+    const targetNodeId =
+        view.documentStore.getValue().sections.section_id[self] ?? nodeId;
     view.viewStore.dispatch({
         type: 'view/set-active-node/search',
-        payload: { id: nodeId },
+        payload: { id: targetNodeId },
     });
 
     // 注意：不自动关闭搜索结果（根据用户选择）

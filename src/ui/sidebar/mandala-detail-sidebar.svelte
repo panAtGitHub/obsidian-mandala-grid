@@ -23,7 +23,7 @@
     } from 'src/mandala-interaction/helpers/mobile-navigation';
     import { canUseThreeByThreeThemeAsCenter } from 'src/mandala-scenes/view-3x3/subgrid-depth';
     import { openNodeEditor } from 'src/mandala-interaction/helpers/open-node-editor';
-    import { jumpCoreTheme } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/jump-core-theme';
+    import { navigateSharedViewUnit } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/navigate-shared-view-unit';
     import { resolveDayPlanTodayNavigation } from 'src/mandala-display/logic/mandala-profile';
     import { getCellRuntime } from 'src/view/context';
     import DetailSidebarFloatingActions from './detail-sidebar-floating-actions.svelte';
@@ -179,12 +179,12 @@
     const jumpPrevCoreFromFloatingButton = (event: MouseEvent) => {
         event.stopPropagation();
         if (!canJumpPrevCore) return;
-        jumpCoreTheme(view, 'up');
+        navigateSharedViewUnit(view, 'prev');
     };
 
     const jumpNextCoreFromFloatingButton = (event: MouseEvent) => {
         event.stopPropagation();
-        jumpCoreTheme(view, 'down');
+        navigateSharedViewUnit(view, 'next');
     };
 
     const focusDayPlanTodayFromFloatingButton = (event: MouseEvent) => {

@@ -73,24 +73,42 @@ const pairForWeek = (
     focusedSide: DayPlanComparisonSide,
 ) => {
     const previous = addDaysIsoDate(baseDate, -7);
-    if (isDateInYear(previous, year)) {
-        return {
-            leftDate: previous,
-            rightDate: baseDate,
-            focusedSide: 'right' as const,
-        };
-    }
     const next = addDaysIsoDate(baseDate, 7);
-    if (isDateInYear(next, year)) {
-        return {
-            leftDate: baseDate,
-            rightDate: next,
-            focusedSide: 'left' as const,
-        };
+    const candidates =
+        focusedSide === 'left'
+            ? [
+                  {
+                      leftDate: baseDate,
+                      rightDate: next,
+                      focusedSide: 'left' as const,
+                  },
+                  {
+                      leftDate: previous,
+                      rightDate: baseDate,
+                      focusedSide: 'right' as const,
+                  },
+              ]
+            : [
+                  {
+                      leftDate: previous,
+                      rightDate: baseDate,
+                      focusedSide: 'right' as const,
+                  },
+                  {
+                      leftDate: baseDate,
+                      rightDate: next,
+                      focusedSide: 'left' as const,
+                  },
+              ];
+    for (const candidate of candidates) {
+        if (
+            isDateInYear(candidate.leftDate, year) &&
+            isDateInYear(candidate.rightDate, year)
+        ) {
+            return candidate;
+        }
     }
-    return focusedSide === 'left'
-        ? { leftDate: baseDate, rightDate: baseDate, focusedSide }
-        : { leftDate: baseDate, rightDate: baseDate, focusedSide };
+    return { leftDate: baseDate, rightDate: baseDate, focusedSide };
 };
 
 const shiftMonth = (value: string, delta: number) => {
@@ -106,22 +124,47 @@ const pairForMonth = (
     year: number,
     focusedSide: DayPlanComparisonSide,
 ) => {
-    const { month, day } = dateParts(baseDate);
+    const { day } = dateParts(baseDate);
     const previous = shiftMonth(baseDate, -1);
-    if (month > 1) {
-        return {
-            leftDate: dateForYearMonthDay(year, previous.month, day),
-            rightDate: baseDate,
-            focusedSide: 'right' as const,
-        };
-    }
     const next = shiftMonth(baseDate, 1);
-    if (next.year === year) {
-        return {
-            leftDate: baseDate,
-            rightDate: dateForYearMonthDay(year, next.month, day),
-            focusedSide: 'left' as const,
-        };
+    const candidates =
+        focusedSide === 'left'
+            ? [
+                  {
+                      leftDate: baseDate,
+                      rightDate: dateForYearMonthDay(year, next.month, day),
+                      focusedSide: 'left' as const,
+                      valid: next.year === year,
+                  },
+                  {
+                      leftDate: dateForYearMonthDay(year, previous.month, day),
+                      rightDate: baseDate,
+                      focusedSide: 'right' as const,
+                      valid: previous.year === year,
+                  },
+              ]
+            : [
+                  {
+                      leftDate: dateForYearMonthDay(year, previous.month, day),
+                      rightDate: baseDate,
+                      focusedSide: 'right' as const,
+                      valid: previous.year === year,
+                  },
+                  {
+                      leftDate: baseDate,
+                      rightDate: dateForYearMonthDay(year, next.month, day),
+                      focusedSide: 'left' as const,
+                      valid: next.year === year,
+                  },
+              ];
+    for (const candidate of candidates) {
+        if (candidate.valid) {
+            return {
+                leftDate: candidate.leftDate,
+                rightDate: candidate.rightDate,
+                focusedSide: candidate.focusedSide,
+            };
+        }
     }
     return { leftDate: baseDate, rightDate: baseDate, focusedSide };
 };
@@ -178,7 +221,7 @@ const moveMonthPair = (
     const delta = direction === 'next' ? 1 : -1;
     const nextLeft = shiftMonth(state.leftDate, delta);
     const nextRight = shiftMonth(state.rightDate, delta);
-    if (nextLeft.year !== year || nextRight.year !== year) return state;
+    if (nextLeft.year !== year || nextRight.year !== year) return null;
     const nextSequence =
         direction === 'next'
             ? 1
@@ -266,6 +309,50 @@ export const navigateDayPlanComparison = (
         return { ...normalized, leftDate, rightDate };
     }
     return moveMonthPair(normalized, year, direction) ?? state;
+};
+
+const differenceInDays = (from: string, to: string) => {
+    const fromParts = dateParts(from);
+    const toParts = dateParts(to);
+    const fromTime = Date.UTC(
+        fromParts.year,
+        fromParts.month - 1,
+        fromParts.day,
+    );
+    const toTime = Date.UTC(toParts.year, toParts.month - 1, toParts.day);
+    return Math.round((toTime - fromTime) / 86400000);
+};
+
+export const navigateDayPlanComparisonToDate = (
+    state: DayPlanComparisonState,
+    year: number,
+    targetDate: string,
+): DayPlanComparisonState => {
+    if (!isDateInYear(targetDate, year)) return state;
+    const baseDate =
+        state.focusedSide === 'left' ? state.leftDate : state.rightDate;
+
+    if (!state.locked) {
+        return state.focusedSide === 'left'
+            ? { ...state, leftDate: targetDate }
+            : { ...state, rightDate: targetDate };
+    }
+
+    if (state.mode === 'free') {
+        const delta = differenceInDays(baseDate, targetDate);
+        const leftDate = addDaysIsoDate(state.leftDate, delta);
+        const rightDate = addDaysIsoDate(state.rightDate, delta);
+        if (!isDateInYear(leftDate, year) || !isDateInYear(rightDate, year)) {
+            return state;
+        }
+        return { ...state, leftDate, rightDate };
+    }
+
+    const pair =
+        state.mode === 'week'
+            ? pairForWeek(targetDate, year, state.focusedSide)
+            : pairForMonth(targetDate, year, state.focusedSide);
+    return { ...state, ...pair };
 };
 
 export const setDayPlanComparisonFocusedSide = (

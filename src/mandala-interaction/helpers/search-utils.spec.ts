@@ -110,6 +110,41 @@ describe('search-utils', () => {
         ]);
     });
 
+    it('routes comparison search targets through the target date instead of subgrid state', () => {
+        const viewDispatch = vi.fn();
+        const navigateDayPlanComparisonToSection = vi.fn(() => true);
+        const view = {
+            dayPlanComparison: {
+                leftDate: '2026-12-06',
+                rightDate: '2026-12-07',
+                mode: 'free',
+                locked: false,
+                focusedSide: 'right',
+            },
+            documentStore: {
+                getValue: () => ({
+                    sections: {
+                        section_id: { '341.2': 'node-341-2' },
+                    },
+                }),
+            },
+            navigateDayPlanComparisonToSection,
+            viewStore: { dispatch: viewDispatch },
+        };
+
+        expect(navigateToSearchResult('341.2', view as never)).toBe(true);
+        expect(navigateDayPlanComparisonToSection).toHaveBeenCalledWith(
+            '341.2',
+        );
+        expect(viewDispatch).toHaveBeenCalledWith({
+            type: 'view/set-active-node/search',
+            payload: { id: 'node-341-2' },
+        });
+        expect(viewDispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'view/mandala/subgrid/enter' }),
+        );
+    });
+
     it('sorts search results by numeric section order', () => {
         const results = new Map([
             [

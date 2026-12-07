@@ -67,12 +67,15 @@ import {
 } from 'src/mandala-display/logic/mandala-profile';
 import {
     dayOfYearFromDate,
+    dateFromDayOfYear,
+    daysInYear,
     getMissingDayPlanCoreSections,
     parseDayPlanFrontmatter,
 } from 'src/mandala-display/logic/day-plan';
 import {
     createInitialDayPlanComparison,
     navigateDayPlanComparison as navigateDayPlanComparisonState,
+    navigateDayPlanComparisonToDate,
     setDayPlanComparisonMode as setDayPlanComparisonModeState,
     toggleDayPlanComparisonLock as toggleDayPlanComparisonLockState,
     type DayPlanComparisonDirection,
@@ -417,6 +420,22 @@ export class MandalaView extends TextFileView {
         );
     }
 
+    resolveDayPlanComparisonDate(theme: string) {
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        const dayOfYear = Number(theme);
+        if (
+            !dayPlan ||
+            !Number.isInteger(dayOfYear) ||
+            dayOfYear < 1 ||
+            dayOfYear > daysInYear(dayPlan.year)
+        ) {
+            return null;
+        }
+        return dateFromDayOfYear(dayPlan.year, dayOfYear);
+    }
+
     private setDayPlanComparisonState(
         comparison: DayPlanComparisonState | null,
     ) {
@@ -492,11 +511,13 @@ export class MandalaView extends TextFileView {
 
     focusDayPlanComparisonSide(side: DayPlanComparisonSide) {
         const comparison = this.dayPlanComparison;
-        if (!comparison || comparison.focusedSide === side) return;
-        closeNodeEditor(this);
-        closeCellPreviewDialog(this);
+        if (!comparison) return;
         const next = { ...comparison, focusedSide: side };
-        this.setDayPlanComparisonState(next);
+        if (comparison.focusedSide !== side) {
+            closeNodeEditor(this);
+            closeCellPreviewDialog(this);
+            this.setDayPlanComparisonState(next);
+        }
         this.focusDayPlanComparisonActiveNode(next);
     }
 
@@ -559,6 +580,54 @@ export class MandalaView extends TextFileView {
             this.materializeDayPlanComparisonWorkingSet(next);
         }
         this.focusDayPlanComparisonActiveNode(next);
+        return true;
+    }
+
+    navigateDayPlanComparisonToSection(section: string) {
+        const comparison = this.dayPlanComparison;
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        if (!comparison || !dayPlan) return false;
+        const targetDate = this.resolveDayPlanComparisonDate(
+            section.split('.')[0],
+        );
+        if (!targetDate) return false;
+
+        let next: DayPlanComparisonState;
+        if (
+            comparison.leftDate === targetDate &&
+            comparison.rightDate === targetDate
+        ) {
+            next = comparison;
+        } else if (comparison.leftDate === targetDate) {
+            next = { ...comparison, focusedSide: 'left' };
+        } else if (comparison.rightDate === targetDate) {
+            next = { ...comparison, focusedSide: 'right' };
+        } else {
+            next = navigateDayPlanComparisonToDate(
+                comparison,
+                dayPlan.year,
+                targetDate,
+            );
+        }
+        if (next.leftDate !== targetDate && next.rightDate !== targetDate) {
+            return false;
+        }
+
+        const datesChanged =
+            next.leftDate !== comparison.leftDate ||
+            next.rightDate !== comparison.rightDate;
+        const focusChanged = next.focusedSide !== comparison.focusedSide;
+        if (datesChanged || focusChanged) {
+            closeNodeEditor(this);
+            closeCellPreviewDialog(this);
+            this.setDayPlanComparisonState(next);
+            if (datesChanged) {
+                this.materializeDayPlanComparisonWorkingSet(next);
+            }
+            this.focusDayPlanComparisonActiveNode(next);
+        }
         return true;
     }
 
@@ -2619,20 +2688,30 @@ export class MandalaView extends TextFileView {
             }
 
             this.focusMandalaSectionTimer = null;
-            const theme = resolveNearestThreeByThreeCenterTheme(
-                this,
-                targetSection,
-            );
-            this.viewStore.batch(() => {
-                this.viewStore.dispatch({
-                    type: 'view/mandala/subgrid/enter',
-                    payload: { theme },
-                });
+            if (this.dayPlanComparison) {
+                if (!this.navigateDayPlanComparisonToSection(targetSection)) {
+                    return;
+                }
                 this.viewStore.dispatch({
                     type: 'view/set-active-node/focus-section',
                     payload: { id: nodeId },
                 });
-            });
+            } else {
+                const theme = resolveNearestThreeByThreeCenterTheme(
+                    this,
+                    targetSection,
+                );
+                this.viewStore.batch(() => {
+                    this.viewStore.dispatch({
+                        type: 'view/mandala/subgrid/enter',
+                        payload: { theme },
+                    });
+                    this.viewStore.dispatch({
+                        type: 'view/set-active-node/focus-section',
+                        payload: { id: nodeId },
+                    });
+                });
+            }
             const focusPerfPayload = {
                 file: this.file?.path,
                 targetSection,
@@ -2810,6 +2889,10 @@ export class MandalaView extends TextFileView {
         const section =
             this.documentStore.getValue().sections.id_section[nodeId];
         if (!section) return;
+        if (this.dayPlanComparison) {
+            this.navigateDayPlanComparisonToSection(section);
+            return;
+        }
         const theme = resolveNearestThreeByThreeCenterTheme(this, section);
         this.viewStore.dispatch({
             type: 'view/mandala/subgrid/enter',

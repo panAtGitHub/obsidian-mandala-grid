@@ -24,6 +24,8 @@ type ViewStub = {
         getValue: () => { document: { editing: { activeNodeId: string } } };
         dispatch: ReturnType<typeof vi.fn>;
     };
+    dayPlanComparison?: object | null;
+    navigateDayPlanComparison?: ReturnType<typeof vi.fn>;
 };
 
 describe('navigateSharedViewUnit', () => {
@@ -34,7 +36,7 @@ describe('navigateSharedViewUnit', () => {
     const createView = (
         sceneKey: ReturnType<ViewStub['getMandalaSceneKey']>,
         weekAnchorDate = '2026-04-24',
-    ) =>
+    ): ViewStub =>
         ({
             getMandalaSceneKey: () => sceneKey,
             focusNx9Page: vi.fn(),
@@ -92,6 +94,20 @@ describe('navigateSharedViewUnit', () => {
             payload: { cell: null },
         });
         expect(view.focusNx9Page).not.toHaveBeenCalled();
+        expect(jumpCoreTheme).not.toHaveBeenCalled();
+    });
+
+    it('routes day-plan comparison navigation to date movement', () => {
+        const view = createView({
+            viewKind: '3x3',
+            variant: 'day-plan',
+        });
+        view.dayPlanComparison = {};
+        view.navigateDayPlanComparison = vi.fn();
+
+        navigateSharedViewUnit(view as never, 'next');
+
+        expect(view.navigateDayPlanComparison).toHaveBeenCalledWith('next');
         expect(jumpCoreTheme).not.toHaveBeenCalled();
     });
 });
