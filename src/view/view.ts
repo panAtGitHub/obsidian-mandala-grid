@@ -65,12 +65,26 @@ import {
     resolveMandalaProfileActivation,
     resolveMandalaSceneKey,
 } from 'src/mandala-display/logic/mandala-profile';
-import { getMissingDayPlanCoreSections } from 'src/mandala-display/logic/day-plan';
+import {
+    dayOfYearFromDate,
+    getMissingDayPlanCoreSections,
+    parseDayPlanFrontmatter,
+} from 'src/mandala-display/logic/day-plan';
+import {
+    createInitialDayPlanComparison,
+    navigateDayPlanComparison as navigateDayPlanComparisonState,
+    setDayPlanComparisonMode as setDayPlanComparisonModeState,
+    toggleDayPlanComparisonLock as toggleDayPlanComparisonLockState,
+    type DayPlanComparisonDirection,
+    type DayPlanComparisonSide,
+} from 'src/mandala-display/logic/day-plan-comparison';
+import type { DayPlanComparisonState } from 'src/stores/view/view-state-type';
 import { logger } from 'src/shared/helpers/logger';
 import { findNodeColumn } from 'src/mandala-document/tree-utils/find/find-node-column';
 import { resolveSubpathJumpNodeId } from 'src/view/helpers/resolve-subpath-jump-node-id';
 import { createWorkingSetCooldown } from 'src/view/helpers/working-set-cooldown';
 import { closeNodeEditor } from 'src/view/actions/keyboard-shortcuts/helpers/commands/commands/helpers/save-node-content';
+import { closeCellPreviewDialog } from 'src/mandala-interaction/helpers/cell-preview-dialog';
 import { DocumentPersistence } from 'src/view/helpers/document-persistence';
 import {
     ensureCurrentFileCustomLayoutAvailable,
@@ -128,6 +142,8 @@ import {
     StaleSourceRevisionError,
 } from 'src/mandala-document/runtime/source-document-runtime';
 import { buildThreeByThreeSectionIds } from 'src/mandala-document/runtime/working-set';
+import { ensureChildrenForSection } from 'src/mandala-interaction/helpers/ensure-node-for-section';
+import { applyDayPlanToCore } from 'src/mandala-display/logic/apply-day-plan-to-core';
 import { type SectionContentEdit } from 'src/mandala-document/runtime/patch-section-contents';
 import {
     reconcileStructuralMutation,
@@ -366,6 +382,178 @@ export class MandalaView extends TextFileView {
 
     get mandalaMode(): MandalaMode {
         return this.viewStore.getValue().ui.mandala.mode;
+    }
+
+    get dayPlanComparison() {
+        return (
+            this.viewStore.getValue().ui.mandala.sceneState.dayPlanComparison ??
+            null
+        );
+    }
+
+    canUseDayPlanComparison(
+        frontmatter = this.documentStore.getValue().file.frontmatter,
+    ) {
+        const profile = resolveMandalaProfile(frontmatter);
+        return (
+            !Platform.isMobile &&
+            this.getEffectiveMandalaSettings().general.dayPlanEnabled &&
+            profile?.kind === 'day-plan' &&
+            profile.dayPlan?.enabled === true
+        );
+    }
+
+    resolveDayPlanComparisonTheme(date: string) {
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        if (!dayPlan || date.slice(0, 4) !== String(dayPlan.year)) return '1';
+        return String(
+            dayOfYearFromDate(
+                dayPlan.year,
+                Number(date.slice(5, 7)),
+                Number(date.slice(8, 10)),
+            ),
+        );
+    }
+
+    private setDayPlanComparisonState(
+        comparison: DayPlanComparisonState | null,
+    ) {
+        this.viewStore.dispatch({
+            type: 'view/mandala/day-plan-comparison/set',
+            payload: { comparison },
+        });
+    }
+
+    enterDayPlanComparison() {
+        if (!this.canUseDayPlanComparison()) return false;
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        if (!dayPlan) return false;
+        closeNodeEditor(this);
+        closeCellPreviewDialog(this);
+        this.setDayPlanComparisonState(
+            createInitialDayPlanComparison(dayPlan.year),
+        );
+        this.materializeDayPlanComparisonWorkingSet();
+        return true;
+    }
+
+    exitDayPlanComparison() {
+        const comparison = this.dayPlanComparison;
+        if (!comparison) return false;
+        closeNodeEditor(this);
+        closeCellPreviewDialog(this);
+        this.setDayPlanComparisonState(null);
+        const theme = this.resolveDayPlanComparisonTheme(comparison.rightDate);
+        this.viewStore.dispatch({
+            type: 'view/mandala/subgrid/enter',
+            payload: { theme },
+        });
+        const nodeId = this.documentStore.getValue().sections.section_id[theme];
+        if (nodeId) {
+            this.viewStore.dispatch({
+                type: 'view/set-active-node/core-jump',
+                payload: { id: nodeId },
+            });
+        }
+        return true;
+    }
+
+    focusDayPlanComparisonSide(side: DayPlanComparisonSide) {
+        const comparison = this.dayPlanComparison;
+        if (!comparison || comparison.focusedSide === side) return;
+        this.setDayPlanComparisonState({ ...comparison, focusedSide: side });
+    }
+
+    setDayPlanComparisonMode(mode: 'free' | 'week' | 'month') {
+        const comparison = this.dayPlanComparison;
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        if (!comparison || !dayPlan) return false;
+        closeNodeEditor(this);
+        closeCellPreviewDialog(this);
+        this.setDayPlanComparisonState(
+            setDayPlanComparisonModeState(comparison, dayPlan.year, mode),
+        );
+        this.materializeDayPlanComparisonWorkingSet();
+        return true;
+    }
+
+    toggleDayPlanComparisonLock() {
+        const comparison = this.dayPlanComparison;
+        if (!comparison) return false;
+        this.setDayPlanComparisonState(
+            toggleDayPlanComparisonLockState(comparison),
+        );
+        return true;
+    }
+
+    navigateDayPlanComparison(
+        direction: DayPlanComparisonDirection,
+        side: DayPlanComparisonSide = this.dayPlanComparison?.focusedSide ??
+            'right',
+    ) {
+        const comparison = this.dayPlanComparison;
+        if (!comparison) return false;
+        const dayPlan = parseDayPlanFrontmatter(
+            this.documentStore.getValue().file.frontmatter,
+        );
+        if (!dayPlan) return false;
+        closeNodeEditor(this);
+        closeCellPreviewDialog(this);
+        const next = navigateDayPlanComparisonState(
+            { ...comparison, focusedSide: side },
+            dayPlan.year,
+            direction,
+        );
+        if (
+            next.leftDate === comparison.leftDate &&
+            next.rightDate === comparison.rightDate &&
+            next.focusedSide === comparison.focusedSide
+        ) {
+            return false;
+        }
+        this.setDayPlanComparisonState(next);
+        if (
+            next.leftDate !== comparison.leftDate ||
+            next.rightDate !== comparison.rightDate
+        ) {
+            this.materializeDayPlanComparisonWorkingSet(next);
+        }
+        return true;
+    }
+
+    materializeDayPlanComparisonWorkingSet(
+        comparison = this.dayPlanComparison,
+    ) {
+        if (!comparison) return false;
+        const themes = [
+            this.resolveDayPlanComparisonTheme(comparison.leftDate),
+            this.resolveDayPlanComparisonTheme(comparison.rightDate),
+        ];
+        if (this.sourceRuntime && !this.fullHydrated) {
+            this.materializeSections(
+                new Set(
+                    themes.flatMap((theme) =>
+                        buildThreeByThreeSectionIds(theme),
+                    ),
+                ),
+                themes[1],
+            );
+        }
+        for (const theme of themes) {
+            ensureChildrenForSection(this, theme);
+            const date =
+                theme === themes[0]
+                    ? comparison.leftDate
+                    : comparison.rightDate;
+            applyDayPlanToCore(this, theme, theme, date);
+        }
+        return true;
     }
 
     get mandalaActiveCellWeek7x9() {
@@ -933,6 +1121,9 @@ export class MandalaView extends TextFileView {
             return false;
         }
         if (mode !== this.mandalaMode) closeNodeEditor(this);
+        if (this.dayPlanComparison) {
+            this.exitDayPlanComparison();
+        }
         this.prepareMandalaMode(mode, `mode:${mode}`);
         this.viewStore.dispatch({
             type: 'view/mandala/mode/set',
@@ -947,6 +1138,18 @@ export class MandalaView extends TextFileView {
 
     cycleMandalaMode() {
         const current = this.mandalaMode;
+        if (current === '3x3' && this.canUseDayPlanComparison()) {
+            if (!this.dayPlanComparison) {
+                return this.enterDayPlanComparison();
+            }
+            this.exitDayPlanComparison();
+            const next = this.canUse9x9Mode()
+                ? '9x9'
+                : this.canUseNx9Mode()
+                  ? 'nx9'
+                  : '3x3';
+            return next === '3x3' ? true : this.setMandalaMode(next);
+        }
         const next =
             current === '3x3'
                 ? this.canUse9x9Mode()
@@ -965,6 +1168,12 @@ export class MandalaView extends TextFileView {
     ensureCompatibleMandalaMode(
         frontmatter = this.documentStore.getValue().file.frontmatter,
     ) {
+        if (
+            this.dayPlanComparison &&
+            !this.canUseDayPlanComparison(frontmatter)
+        ) {
+            this.exitDayPlanComparison();
+        }
         const currentMode = this.mandalaMode;
         const nextMode = resolveCompatibleMandalaMode({
             currentMode,
@@ -1061,6 +1270,7 @@ export class MandalaView extends TextFileView {
             this.data = data;
 
             if (switchedFile) {
+                this.setDayPlanComparisonState(null);
                 this.resetLeftSidebarState();
                 this.resetWeekPlanPresentation();
                 this.workingSetCooldown.cancel();
@@ -1254,6 +1464,7 @@ export class MandalaView extends TextFileView {
         this.debouncedLoadDocumentToStore.cancel();
         const saving = this.editSession.waitForSave();
         closeNodeEditor(this);
+        this.setDayPlanComparisonState(null);
         if (this.file?.path) {
             this.persistMandalaUiState(this.file.path);
         }

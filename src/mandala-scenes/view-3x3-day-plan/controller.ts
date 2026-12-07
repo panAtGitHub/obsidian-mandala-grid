@@ -41,22 +41,83 @@ export const createThreeByThreeDayPlanController = (
     let cachedActiveCoreSection: string | null = null;
     let cachedSceneKeyId = '';
     let cachedCommittedSceneKeyId = '';
+    let cachedComparisonKey = '';
+    let cachedLeftCells: ReturnType<
+        ThreeByThreeControllerCore['resolveState']
+    >['cells'] = [];
+    let cachedRightCells: ReturnType<
+        ThreeByThreeControllerCore['resolveState']
+    >['cells'] = [];
 
     return {
         resolveProjection: (context) => {
-            const dayPlanTodayTargetSection = syncThreeByThreeDayPlanSceneState(
-                {
-                    view: context.view,
-                    mode: context.sceneKey.viewKind,
-                    subgridTheme: context.ui.subgridTheme,
-                    documentState: context.documentState,
-                    sectionToNodeId: context.sectionToNodeId,
-                    sectionLookup: context.sectionLookup,
-                    dayPlan: context.dayPlan,
-                    dayPlanTodayNavigation: context.dayPlanTodayNavigation,
-                },
-            );
+            const dayPlanTodayTargetSection = context.ui.dayPlanComparison
+                ? context.dayPlanTodayNavigation.targetSection
+                : syncThreeByThreeDayPlanSceneState({
+                      view: context.view,
+                      mode: context.sceneKey.viewKind,
+                      subgridTheme: context.ui.subgridTheme,
+                      documentState: context.documentState,
+                      sectionToNodeId: context.sectionToNodeId,
+                      sectionLookup: context.sectionLookup,
+                      dayPlan: context.dayPlan,
+                      dayPlanTodayNavigation: context.dayPlanTodayNavigation,
+                  });
+            const comparison = context.ui.dayPlanComparison;
             const { cells, theme } = core.resolveState(context);
+            const resolveComparisonCells = (
+                side: 'left' | 'right',
+                comparisonTheme: string,
+            ) =>
+                core.resolveState({
+                    ...context,
+                    interactionSnapshot:
+                        side === comparison?.focusedSide
+                            ? context.interactionSnapshot
+                            : {
+                                  ...context.interactionSnapshot,
+                                  activeNodeId: null,
+                                  editingState: {
+                                      activeNodeId: null,
+                                      isInSidebar: false,
+                                  },
+                              },
+                    ui: {
+                        ...context.ui,
+                        subgridTheme: comparisonTheme,
+                    },
+                });
+            const comparisonCells = comparison
+                ? {
+                      left: resolveComparisonCells(
+                          'left',
+                          context.view.resolveDayPlanComparisonTheme(
+                              comparison.leftDate,
+                          ),
+                      ),
+                      right: resolveComparisonCells(
+                          'right',
+                          context.view.resolveDayPlanComparisonTheme(
+                              comparison.rightDate,
+                          ),
+                      ),
+                  }
+                : null;
+            const leftTheme = comparison
+                ? context.view.resolveDayPlanComparisonTheme(
+                      comparison.leftDate,
+                  )
+                : theme;
+            const rightTheme = comparison
+                ? context.view.resolveDayPlanComparisonTheme(
+                      comparison.rightDate,
+                  )
+                : theme;
+            const leftCells = comparisonCells?.left.cells ?? cells;
+            const rightCells = comparisonCells?.right.cells ?? [];
+            const comparisonKey = comparison
+                ? `${comparison.leftDate}:${comparison.rightDate}:${comparison.mode}:${comparison.locked}:${comparison.focusedSide}`
+                : '';
             const preparedTargetSection =
                 resolveThreeByThreeDayPlanTodayTargetSection(
                     context.dayPlanTodayNavigation,
@@ -81,13 +142,16 @@ export const createThreeByThreeDayPlanController = (
                     context.settings.showDayPlanTodayButton &&
                 cachedTodayTarget === preparedTargetSection &&
                 cachedActiveCoreSection === context.ui.activeCoreSection &&
+                cachedComparisonKey === comparisonKey &&
+                cachedLeftCells === leftCells &&
+                cachedRightCells === rightCells &&
                 dayPlanTodayTargetSection === preparedTargetSection
             ) {
                 return cachedProjection;
             }
 
             const props = buildThreeByThreeDayPlanSceneProjectionProps({
-                cells,
+                cells: leftCells,
                 gridStyle: context.gridStyles.threeByThree,
                 themeSnapshot: context.sceneThemeSnapshot,
                 theme,
@@ -105,6 +169,28 @@ export const createThreeByThreeDayPlanController = (
                 onMobileCardDoubleClick: core.onMobileCardDoubleClick,
                 getUpButtonLabel: core.getUpButtonLabel,
                 getDownButtonLabel: core.getDownButtonLabel,
+                dayPlanComparison: comparison
+                    ? {
+                          state: comparison,
+                          left: {
+                              date: comparison.leftDate,
+                              theme: leftTheme,
+                              cells: leftCells,
+                          },
+                          right: {
+                              date: comparison.rightDate,
+                              theme: rightTheme,
+                              cells: rightCells,
+                          },
+                          onFocusSide: (side) =>
+                              context.view.focusDayPlanComparisonSide(side),
+                          onNavigate: (side, direction) =>
+                              context.view.navigateDayPlanComparison(
+                                  direction,
+                                  side,
+                              ),
+                      }
+                    : null,
             });
             cachedProjection = buildThreeByThreeDayPlanSceneProjection({
                 sceneKey: context.sceneKey,
@@ -131,6 +217,9 @@ export const createThreeByThreeDayPlanController = (
             cachedShowTodayButton = context.settings.showDayPlanTodayButton;
             cachedTodayTarget = preparedTargetSection;
             cachedActiveCoreSection = context.ui.activeCoreSection;
+            cachedComparisonKey = comparisonKey;
+            cachedLeftCells = leftCells;
+            cachedRightCells = rightCells;
             return cachedProjection;
         },
     };

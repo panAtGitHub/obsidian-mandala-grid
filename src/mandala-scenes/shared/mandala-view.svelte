@@ -36,6 +36,7 @@
         getMandalaWeekCalendarSlots,
         getMandalaWeekAnchorDate,
         getMandalaWeekPlanLayout,
+        getMandalaDayPlanComparison,
     } from 'src/mandala-scenes/shared/scene-runtime';
     import RootShell from 'src/mandala-scenes/shared/root-shell.svelte';
     import { createSceneRootController } from 'src/mandala-scenes/shared/root-controller';
@@ -103,6 +104,9 @@
     );
     const weekCalendarSlots = derived(view.viewStore, (state) =>
         getMandalaWeekCalendarSlots(state),
+    );
+    const dayPlanComparison = derived(view.viewStore, (state) =>
+        getMandalaDayPlanComparison(state),
     );
     const swapState = derived(view.viewStore, (state) => state.ui.mandala.swap);
     const hasOpenOverlayModal = derived(view.viewStore, (state) => {
@@ -174,6 +178,7 @@
             isMobilePopupEditing: false,
             isMobileFullScreenSearch: Platform.isMobile && $search.showInput,
             mode: $mode,
+            dayPlanComparison: $dayPlanComparison,
         });
         sceneProjection = rootController.resolveProjection(sceneRootContext);
     }

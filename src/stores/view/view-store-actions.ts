@@ -15,6 +15,7 @@ import { SelectAllNodesAction } from 'src/stores/view/reducers/selection/select-
 import { MandalaMode } from 'src/mandala-settings/state/settings-type';
 import type { Nx9ActiveCell } from 'src/mandala-scenes/view-nx9/context';
 import type {
+    DayPlanComparisonState,
     FocusTarget,
     LeftSidebarPinnedSortMode,
     WeekPlanLayout,
@@ -62,6 +63,10 @@ export type MandalaActions =
     | {
           type: 'view/mandala/week-calendar-slots/set';
           payload: { slots: number[] };
+      }
+    | {
+          type: 'view/mandala/day-plan-comparison/set';
+          payload: { comparison: DayPlanComparisonState | null };
       }
     | {
           type: 'view/mandala/focus-target/set';

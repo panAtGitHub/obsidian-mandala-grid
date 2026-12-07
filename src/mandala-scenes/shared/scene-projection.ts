@@ -22,6 +22,11 @@ import type {
 } from 'src/mandala-settings/state/settings-type';
 import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
+import type {
+    DayPlanComparisonDirection,
+    DayPlanComparisonSide,
+} from 'src/mandala-display/logic/day-plan-comparison';
+import type { DayPlanComparisonState } from 'src/stores/view/view-state-type';
 
 export type SceneRendererKind = 'card-scene' | '9x9-layout';
 
@@ -90,7 +95,27 @@ export type ThreeByThreeDayPlanSceneProjectionProps = {
         activeCoreSection: string | null;
         todayButtonLabel: string;
         focusDayPlanTodayFromButton: (event: MouseEvent) => void;
+        dayPlanComparison?: DayPlanComparisonProjection | null;
     };
+};
+
+export type DayPlanComparisonProjection = {
+    state: DayPlanComparisonState;
+    left: {
+        date: string;
+        theme: string;
+        cells: ThreeByThreeCellViewModel[];
+    };
+    right: {
+        date: string;
+        theme: string;
+        cells: ThreeByThreeCellViewModel[];
+    };
+    onFocusSide: (side: DayPlanComparisonSide) => void;
+    onNavigate: (
+        side: DayPlanComparisonSide,
+        direction: DayPlanComparisonDirection,
+    ) => void;
 };
 
 export type NineByNineSceneProjection = {
@@ -197,6 +222,7 @@ export type SceneRootUiState = {
     desktopSquareSize: number;
     isMobilePopupEditing: boolean;
     isMobileFullScreenSearch: boolean;
+    dayPlanComparison: DayPlanComparisonState | null;
 };
 
 export type SceneRootContext = {

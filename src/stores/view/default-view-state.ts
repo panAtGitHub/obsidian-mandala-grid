@@ -46,6 +46,7 @@ export const defaultViewState = (
                         calendarSlots: [...DEFAULT_WEEK_PLAN_CALENDAR_SLOTS],
                     },
                 },
+                dayPlanComparison: null,
             },
             swap: {
                 active: false,

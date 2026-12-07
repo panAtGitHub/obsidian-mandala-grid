@@ -8,6 +8,11 @@ export const navigateSharedViewUnit = (
 ) => {
     const sceneKey = view.getMandalaSceneKey();
 
+    if (view.dayPlanComparison) {
+        view.navigateDayPlanComparison(direction);
+        return;
+    }
+
     if (sceneKey.viewKind === 'nx9' && sceneKey.variant === 'week-7x9') {
         navigateMandalaWeek(view, direction);
         return;

@@ -494,6 +494,12 @@ const handlers: Record<string, ViewActionHandler> = {
             normalizeWeekPlanCalendarSlots(action.payload.slots);
         state.ui.mandala = { ...state.ui.mandala };
     },
+    'view/mandala/day-plan-comparison/set': (state, action) => {
+        if (action.type !== 'view/mandala/day-plan-comparison/set') return;
+        state.ui.mandala.sceneState.dayPlanComparison =
+            action.payload.comparison;
+        state.ui.mandala = { ...state.ui.mandala };
+    },
     'view/mandala/focus-target/set': (state, action) => {
         if (action.type !== 'view/mandala/focus-target/set') return;
         setFocusTarget(state, action.payload.focusTarget);

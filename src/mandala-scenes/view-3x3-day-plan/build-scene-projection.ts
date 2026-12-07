@@ -9,6 +9,7 @@ import {
     type ThreeByThreeDayPlanSceneProjectionProps,
 } from 'src/mandala-scenes/shared/scene-projection';
 import type { ThreeByThreeCellViewModel } from 'src/mandala-scenes/view-3x3/assemble-cell-view-model';
+import type { DayPlanComparisonProjection } from 'src/mandala-scenes/shared/scene-projection';
 
 export const buildThreeByThreeDayPlanSceneProjectionProps = ({
     cells,
@@ -28,6 +29,7 @@ export const buildThreeByThreeDayPlanSceneProjectionProps = ({
     onMobileCardDoubleClick,
     getUpButtonLabel,
     getDownButtonLabel,
+    dayPlanComparison = null,
 }: {
     cells: ThreeByThreeCellViewModel[];
     gridStyle: ResolvedGridStyle;
@@ -46,6 +48,7 @@ export const buildThreeByThreeDayPlanSceneProjectionProps = ({
     onMobileCardDoubleClick: MandalaCardMobileDoubleClickHandler | null;
     getUpButtonLabel: (theme: string) => string;
     getDownButtonLabel: (theme: string) => string;
+    dayPlanComparison?: DayPlanComparisonProjection | null;
 }): ThreeByThreeDayPlanSceneProjectionProps => ({
     layoutKind: '3x3-day-plan',
     output: {
@@ -69,6 +72,7 @@ export const buildThreeByThreeDayPlanSceneProjectionProps = ({
         onMobileCardDoubleClick,
         getUpButtonLabel,
         getDownButtonLabel,
+        dayPlanComparison,
     },
 });
 

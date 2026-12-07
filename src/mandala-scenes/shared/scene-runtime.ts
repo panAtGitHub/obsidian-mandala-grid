@@ -7,6 +7,7 @@ import type { ViewState } from 'src/stores/view/view-state-type';
 import {
     DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
     normalizeWeekPlanCalendarSlots,
+    type DayPlanComparisonState,
     type WeekPlanLayout,
 } from 'src/stores/view/view-state-type';
 
@@ -36,6 +37,8 @@ const getMandalaSceneState = (
                 viewState.ui.mandala.sceneState?.nx9?.weekPlan?.calendarSlots,
         },
     },
+    dayPlanComparison:
+        viewState.ui.mandala.sceneState?.dayPlanComparison ?? null,
 });
 
 export const getMandalaWeekPlanState = (viewState: ViewState) =>
@@ -86,6 +89,11 @@ export const getMandalaWeekCalendarSlots = (viewState: ViewState): number[] =>
         viewState.ui.mandala.sceneState?.nx9?.weekPlan?.calendarSlots ??
             DEFAULT_WEEK_PLAN_CALENDAR_SLOTS,
     );
+
+export const getMandalaDayPlanComparison = (
+    viewState: ViewState,
+): DayPlanComparisonState | null =>
+    getMandalaSceneState(viewState).dayPlanComparison ?? null;
 
 const matchesSceneKey = (
     focusTarget: ViewState['ui']['mandala']['focusTarget'],

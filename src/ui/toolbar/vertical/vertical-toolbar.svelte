@@ -18,6 +18,7 @@
     import type { ToolbarButton } from 'src/ui/toolbar/vertical/config/vertical-toolbar-buttons';
     import ViewOptionsMenu from 'src/mandala-settings/ui/view-options/view-options-menu.svelte';
     import IconRenderer from 'src/shared/ui/icon-renderer.svelte';
+    import { getMandalaDayPlanComparison } from 'src/mandala-scenes/shared/scene-runtime';
 
     const view = getView();
 
@@ -43,6 +44,9 @@
     const mandalaMode = MandalaModeStore(view);
     const showHiddenCardInfo = ShowHiddenCardInfoStore(view);
     const showMandalaDetailSidebar = ShowMandalaDetailSidebarStore(view);
+    const dayPlanComparison = derived(view.viewStore, (state) =>
+        getMandalaDayPlanComparison(state),
+    );
 
     const buttons = VerticalToolbarButtonsList(view);
     const activeStates = derived(
@@ -53,6 +57,7 @@
             applyGapBetweenCards,
             showHiddenCardInfo,
             showMandalaDetailSidebar,
+            dayPlanComparison,
         ],
         ([
             controls,
@@ -61,12 +66,13 @@
             applyGapBetweenCards,
             showHiddenCardInfo,
             showMandalaDetailSidebar,
+            dayPlanComparison,
         ]) => {
             return {
                 settings: controls.showSettingsSidebar,
                 'center-active-node-h': scrollSettingsStore.centerActiveNodeH,
                 'center-active-node-v': scrollSettingsStore.centerActiveNodeV,
-                'mandala-mode': mandalaMode !== '3x3',
+                'mandala-mode': mandalaMode !== '3x3' || !!dayPlanComparison,
                 'mandala-detail-sidebar': showMandalaDetailSidebar,
                 'space-between-cards': applyGapBetweenCards,
                 'hidden-card-info': showHiddenCardInfo,

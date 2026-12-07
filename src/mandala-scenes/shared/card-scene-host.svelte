@@ -28,6 +28,8 @@
                     weekContext: projection.props.layoutMeta.weekContext,
                     layout: projection.props.layoutMeta.layout,
                     calendarSlots: projection.props.layoutMeta.calendarSlots,
+                    dayPlanComparison:
+                        projection.props.layoutMeta.dayPlanComparison,
                 }
               : {
                     cells: projection.props.output.descriptors,

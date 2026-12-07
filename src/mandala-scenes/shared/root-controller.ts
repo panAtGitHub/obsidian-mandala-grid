@@ -29,6 +29,7 @@ import type {
 } from 'src/mandala-settings/state/settings-type';
 import type { MandalaMode } from 'src/mandala-settings/state/settings-type';
 import type { WeekPlanLayout } from 'src/stores/view/view-state-type';
+import type { DayPlanComparisonState } from 'src/stores/view/view-state-type';
 import type { MandalaView } from 'src/view/view';
 
 type BuildSceneRootContextArgs = {
@@ -65,6 +66,7 @@ type BuildSceneRootContextArgs = {
     isMobilePopupEditing: boolean;
     isMobileFullScreenSearch: boolean;
     mode: MandalaMode;
+    dayPlanComparison?: DayPlanComparisonState | null;
 };
 
 type SceneFacts = {
@@ -372,6 +374,9 @@ export const createSceneRootController = (view: MandalaView) => {
             args.isMobileFullScreenSearch
                 ? 'mobile-search'
                 : 'no-mobile-search',
+            args.dayPlanComparison
+                ? `${args.dayPlanComparison.leftDate}:${args.dayPlanComparison.rightDate}:${args.dayPlanComparison.mode}:${args.dayPlanComparison.locked}:${args.dayPlanComparison.focusedSide}`
+                : 'no-day-plan-comparison',
         ].join('|');
         if (
             cachedContext &&
@@ -440,6 +445,7 @@ export const createSceneRootController = (view: MandalaView) => {
                 desktopSquareSize: args.desktopSquareSize,
                 isMobilePopupEditing: args.isMobilePopupEditing,
                 isMobileFullScreenSearch: args.isMobileFullScreenSearch,
+                dayPlanComparison: args.dayPlanComparison ?? null,
             },
             lifecycle: {
                 ensureCompatibility: () =>

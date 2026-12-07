@@ -9,6 +9,8 @@
         Grid2x2,
         Grid3x3,
         ListFilter,
+        Lock,
+        Unlock,
         Type,
     } from 'lucide-svelte';
     import { derived } from 'src/shared/store/derived';
@@ -37,6 +39,7 @@
         getMandalaWeekCalendarSlots,
         getMandalaWeekAnchorDate,
         getMandalaWeekPlanLayout,
+        getMandalaDayPlanComparison,
     } from 'src/mandala-scenes/shared/scene-runtime';
     import {
         navigateMandalaWeek,
@@ -75,12 +78,19 @@
     const weekCalendarSlots = derived(view.viewStore, (state) =>
         getMandalaWeekCalendarSlots(state),
     );
+    const dayPlanComparison = derived(view.viewStore, (state) =>
+        getMandalaDayPlanComparison(state),
+    );
     let sceneKey: MandalaSceneKey = {
         viewKind: '3x3',
         variant: 'default',
     };
 
     $: canUseNx9Mode = view.canUseNx9Mode($documentState.file.frontmatter);
+    $: canUse9x9Mode = !!$documentState && view.canUse9x9Mode();
+    $: canUseDayPlanComparison = view.canUseDayPlanComparison(
+        $documentState.file.frontmatter,
+    );
     $: sceneKey = resolveMandalaSceneKey({
         frontmatter: $documentState.file.frontmatter,
         viewKind: $mode,
@@ -132,6 +142,24 @@
 
     const goToThisWeek = () => {
         setMandalaWeekAnchorDate(view, getDefaultWeekAnchorDate());
+    };
+
+    const comparisonModes = ['free', 'week', 'month'] as const;
+    const comparisonModeLabels = {
+        free: '自由对比',
+        week: '每周同日',
+        month: '每月同日',
+    } as const;
+
+    const cycleDayPlanComparisonMode = () => {
+        if (!$dayPlanComparison) return;
+        const index = comparisonModes.indexOf($dayPlanComparison.mode);
+        const next = comparisonModes[(index + 1) % comparisonModes.length];
+        view.setDayPlanComparisonMode(next);
+    };
+
+    const toggleDayPlanComparisonLock = () => {
+        view.toggleDayPlanComparisonLock();
     };
 
     const toggleWeekLayout = () => {
@@ -228,10 +256,18 @@
             </Button>
         {/if}
         <Button
-            active={$mode !== '3x3'}
+            active={$mode !== '3x3' || !!$dayPlanComparison}
             classes="topbar-button"
             label={$mode === '3x3'
-                ? tx('切换到 9x9')
+                ? $dayPlanComparison
+                    ? canUse9x9Mode
+                        ? tx('切换到 81 格')
+                        : canUseNx9Mode
+                          ? tx('切换到周视图')
+                          : tx('切换到单九宫格')
+                    : canUseDayPlanComparison
+                      ? tx('切换到双九宫格')
+                      : tx('切换到 9x9')
                 : $mode === '9x9'
                   ? canUseNx9Mode
                       ? tx('切换到 Nx9')
@@ -242,14 +278,42 @@
             on:click={toggleMandalaMode}
             tooltipPosition="bottom"
         >
-            {#if $mode === '3x3'}
+            {#if $mode === '3x3' && !$dayPlanComparison}
                 <Grid3x3 class="svg-icon" size="18" />
+            {:else if $mode === '3x3'}
+                <Columns3 class="svg-icon" size="18" />
             {:else if $mode === '9x9'}
                 <Grid2x2 class="svg-icon" size="18" />
             {:else}
                 <Grid2x2 class="svg-icon" size="18" />
             {/if}
         </Button>
+        {#if $dayPlanComparison && canUseDayPlanComparison}
+            <Button
+                active={$dayPlanComparison.mode !== 'free'}
+                classes="topbar-button"
+                label={tx(comparisonModeLabels[$dayPlanComparison.mode])}
+                on:click={cycleDayPlanComparisonMode}
+                tooltipPosition="bottom"
+            >
+                <CalendarDays class="svg-icon" size="18" />
+            </Button>
+            <Button
+                active={$dayPlanComparison.locked}
+                classes="topbar-button"
+                label={$dayPlanComparison.locked
+                    ? tx('解锁日期')
+                    : tx('锁定日期')}
+                on:click={toggleDayPlanComparisonLock}
+                tooltipPosition="bottom"
+            >
+                {#if $dayPlanComparison.locked}
+                    <Lock class="svg-icon" size="18" />
+                {:else}
+                    <Unlock class="svg-icon" size="18" />
+                {/if}
+            </Button>
+        {/if}
         {#if $mode === 'nx9' && canUseNx9Mode && sceneKey.variant === 'week-7x9'}
             <div class="week-nav-group">
                 <Button

@@ -11,6 +11,7 @@
         type ResolvedGridStyle,
     } from 'src/mandala-scenes/shared/grid-style';
     import type { ThreeByThreeCellViewModel } from 'src/mandala-scenes/view-3x3/assemble-cell-view-model';
+    import type { DayPlanComparisonProjection } from 'src/mandala-scenes/shared/scene-projection';
     import MandalaNavIcon from 'src/mandala-scenes/shared/mandala-nav-icon.svelte';
 
     export let cells: ThreeByThreeCellViewModel[] = [];
@@ -41,138 +42,303 @@
     export let getDownButtonLabel: (theme: string) => string;
     export let onMobileCardDoubleClick: MandalaCardMobileDoubleClickHandler | null =
         null;
+    export let dayPlanComparison: DayPlanComparisonProjection | null = null;
 
-    $: isNestedTheme = theme.includes('.');
-    $: showUpButton = theme !== '1';
-    $: showDownButton = !isNestedTheme;
-    $: upButtonLabel = getUpButtonLabel(theme);
-    $: downButtonLabel = getDownButtonLabel(theme);
-    $: upButtonDirection = isNestedTheme ? 'up' : 'left';
-    $: downButtonDirection = isNestedTheme ? 'down' : 'right';
+    type DisplayPanel = {
+        side: 'single' | 'left' | 'right';
+        date: string | null;
+        theme: string;
+        cells: ThreeByThreeCellViewModel[];
+    };
+
+    $: displayPanels = dayPlanComparison
+        ? [
+              {
+                  side: 'left' as const,
+                  date: dayPlanComparison.left.date,
+                  theme: dayPlanComparison.left.theme,
+                  cells: dayPlanComparison.left.cells,
+              },
+              {
+                  side: 'right' as const,
+                  date: dayPlanComparison.right.date,
+                  theme: dayPlanComparison.right.theme,
+                  cells: dayPlanComparison.right.cells,
+              },
+          ]
+        : [{ side: 'single' as const, date: null, theme, cells }];
+
+    const focusPanel = (side: DisplayPanel['side']) => {
+        if (side !== 'single') dayPlanComparison?.onFocusSide(side);
+    };
+
+    const navigatePanel = (
+        side: DisplayPanel['side'],
+        direction: 'prev' | 'next',
+    ) => {
+        if (side !== 'single') dayPlanComparison?.onNavigate(side, direction);
+    };
+
+    const enterPanelSubgrid = (
+        side: DisplayPanel['side'],
+        event: MouseEvent,
+        nodeId: string,
+    ) => {
+        focusPanel(side);
+        enterSubgridFromButton(event, nodeId);
+    };
+
+    const exitPanelSubgrid = (
+        side: DisplayPanel['side'],
+        event: MouseEvent,
+    ) => {
+        focusPanel(side);
+        exitSubgridFromButton(event);
+    };
 </script>
 
-<div
-    class="mandala-grid mandala-grid--3 mandala-grid--core mandala-card-grid"
-    class:is-compact={gridStyle.compactMode}
->
-    {#each cells as cell (cell.key)}
-        <div
-            class="mandala-cell mandala-card-grid__cell"
-            class:mandala-card-grid__cell--card={!!cell.cardViewModel}
-            class:mandala-card-grid__cell--empty={!cell.cardViewModel}
-            class:is-top-edge={cell.isTopEdge}
-            class:is-bottom-edge={cell.isBottomEdge}
-            class:is-left-edge={cell.isLeftEdge}
-            class:is-right-edge={cell.isRightEdge}
-            animate:flip={{
-                duration: animateSwap ? 220 : 0,
-            }}
-            style={!cell.cardViewModel ? cell.emptySurfaceStyle : undefined}
+<div class:day-plan-dual-grid={!!dayPlanComparison} class="day-plan-panels">
+    {#each displayPanels as panel (panel.side)}
+        <section
+            class="day-plan-panel"
+            aria-label={panel.date ?? undefined}
+            on:pointerdown={() => focusPanel(panel.side)}
+            on:focusin={() => focusPanel(panel.side)}
         >
-            {#if cell.cardViewModel}
-                <MandalaCard
-                    viewModel={cell.cardViewModel}
-                    uiState={cell.cardUiState}
-                    {themeSnapshot}
-                    onMobileDoubleClick={onMobileCardDoubleClick}
-                />
-                {#if !Platform.isMobile && show3x3SubgridNavButtons && !hasOpenOverlayModal}
+            <div
+                class="mandala-grid mandala-grid--3 mandala-grid--core mandala-card-grid"
+                class:is-compact={gridStyle.compactMode}
+            >
+                {#each panel.cells as cell (cell.key)}
                     <div
-                        class="mandala-subgrid-controls"
-                        class:is-center-controls={cell.isCenter}
-                        on:click|stopPropagation
-                        on:mousedown|stopPropagation|preventDefault
-                        on:pointerdown|stopPropagation|preventDefault
+                        class="mandala-cell mandala-card-grid__cell"
+                        class:mandala-card-grid__cell--card={!!cell.cardViewModel}
+                        class:mandala-card-grid__cell--empty={!cell.cardViewModel}
+                        class:is-top-edge={cell.isTopEdge}
+                        class:is-bottom-edge={cell.isBottomEdge}
+                        class:is-left-edge={cell.isLeftEdge}
+                        class:is-right-edge={cell.isRightEdge}
+                        animate:flip={{
+                            duration: animateSwap ? 220 : 0,
+                        }}
+                        style={!cell.cardViewModel
+                            ? cell.emptySurfaceStyle
+                            : undefined}
                     >
-                        {#if cell.isCenter}
-                            {#if showUpButton}
-                                <button
-                                    class="mandala-subgrid-btn mandala-subgrid-btn--up"
-                                    type="button"
-                                    aria-label={upButtonLabel}
-                                    title={upButtonLabel}
-                                    on:click={(event) =>
-                                        exitSubgridFromButton(event)}
+                        {#if cell.cardViewModel}
+                            <MandalaCard
+                                viewModel={cell.cardViewModel}
+                                uiState={cell.cardUiState}
+                                {themeSnapshot}
+                                onMobileDoubleClick={onMobileCardDoubleClick}
+                            />
+                            {#if !Platform.isMobile && show3x3SubgridNavButtons && !hasOpenOverlayModal}
+                                <div
+                                    class="mandala-subgrid-controls"
+                                    class:is-center-controls={cell.isCenter}
+                                    on:click|stopPropagation
+                                    on:mousedown|stopPropagation|preventDefault
+                                    on:pointerdown|stopPropagation|preventDefault
                                 >
-                                    <span class="mandala-subgrid-btn__icon">
-                                        <MandalaNavIcon
-                                            direction={upButtonDirection}
-                                            size={14}
-                                            strokeWidth={2.2}
-                                        />
-                                    </span>
-                                </button>
-                            {/if}
-                            {#if showDownButton}
-                                <button
-                                    class="mandala-subgrid-btn mandala-subgrid-btn--down"
-                                    type="button"
-                                    aria-label={downButtonLabel}
-                                    title={downButtonLabel}
-                                    on:click={(event) =>
-                                        enterSubgridFromButton(
-                                            event,
-                                            cell.cardViewModel.nodeId,
-                                        )}
-                                >
-                                    <span class="mandala-subgrid-btn__icon">
-                                        <MandalaNavIcon
-                                            direction={downButtonDirection}
-                                            size={14}
-                                            strokeWidth={2.2}
-                                        />
-                                    </span>
-                                </button>
-                            {/if}
-                            {#if dayPlanEnabled && showDayPlanTodayButton && dayPlanTodayTargetSection && activeCoreSection !== dayPlanTodayTargetSection}
-                                <button
-                                    class="mandala-subgrid-btn mandala-subgrid-btn--today"
-                                    type="button"
-                                    aria-label={todayButtonLabel}
-                                    title={todayButtonLabel}
-                                    on:click={(event) =>
-                                        focusDayPlanTodayFromButton(event)}
-                                >
-                                    <span class="mandala-subgrid-btn__icon">
-                                        <CalendarDays
-                                            size={14}
-                                            strokeWidth={2.2}
-                                        />
-                                    </span>
-                                </button>
+                                    {#if cell.isCenter}
+                                        {#if dayPlanComparison}
+                                            <button
+                                                class="mandala-subgrid-btn mandala-subgrid-btn--up"
+                                                type="button"
+                                                aria-label={tx('上一天')}
+                                                title={tx('上一天')}
+                                                on:click={(event) => {
+                                                    event.stopPropagation();
+                                                    navigatePanel(
+                                                        panel.side,
+                                                        'prev',
+                                                    );
+                                                }}
+                                            >
+                                                <span
+                                                    class="mandala-subgrid-btn__icon"
+                                                >
+                                                    <MandalaNavIcon
+                                                        direction="left"
+                                                        size={14}
+                                                        strokeWidth={2.2}
+                                                    />
+                                                </span>
+                                            </button>
+                                            <button
+                                                class="mandala-subgrid-btn mandala-subgrid-btn--down"
+                                                type="button"
+                                                aria-label={tx('下一天')}
+                                                title={tx('下一天')}
+                                                on:click={(event) => {
+                                                    event.stopPropagation();
+                                                    navigatePanel(
+                                                        panel.side,
+                                                        'next',
+                                                    );
+                                                }}
+                                            >
+                                                <span
+                                                    class="mandala-subgrid-btn__icon"
+                                                >
+                                                    <MandalaNavIcon
+                                                        direction="right"
+                                                        size={14}
+                                                        strokeWidth={2.2}
+                                                    />
+                                                </span>
+                                            </button>
+                                        {:else if panel.theme !== '1'}
+                                            <button
+                                                class="mandala-subgrid-btn mandala-subgrid-btn--up"
+                                                type="button"
+                                                aria-label={getUpButtonLabel(
+                                                    panel.theme,
+                                                )}
+                                                title={getUpButtonLabel(
+                                                    panel.theme,
+                                                )}
+                                                on:click={(event) =>
+                                                    exitPanelSubgrid(
+                                                        panel.side,
+                                                        event,
+                                                    )}
+                                            >
+                                                <span
+                                                    class="mandala-subgrid-btn__icon"
+                                                >
+                                                    <MandalaNavIcon
+                                                        direction={panel.theme.includes(
+                                                            '.',
+                                                        )
+                                                            ? 'up'
+                                                            : 'left'}
+                                                        size={14}
+                                                        strokeWidth={2.2}
+                                                    />
+                                                </span>
+                                            </button>
+                                        {/if}
+                                        {#if !dayPlanComparison && !panel.theme.includes('.')}
+                                            <button
+                                                class="mandala-subgrid-btn mandala-subgrid-btn--down"
+                                                type="button"
+                                                aria-label={getDownButtonLabel(
+                                                    panel.theme,
+                                                )}
+                                                title={getDownButtonLabel(
+                                                    panel.theme,
+                                                )}
+                                                on:click={(event) =>
+                                                    enterPanelSubgrid(
+                                                        panel.side,
+                                                        event,
+                                                        cell.cardViewModel
+                                                            .nodeId,
+                                                    )}
+                                            >
+                                                <span
+                                                    class="mandala-subgrid-btn__icon"
+                                                >
+                                                    <MandalaNavIcon
+                                                        direction={panel.theme.includes(
+                                                            '.',
+                                                        )
+                                                            ? 'down'
+                                                            : 'right'}
+                                                        size={14}
+                                                        strokeWidth={2.2}
+                                                    />
+                                                </span>
+                                            </button>
+                                        {/if}
+                                        {#if !dayPlanComparison && dayPlanEnabled && showDayPlanTodayButton && dayPlanTodayTargetSection && activeCoreSection !== dayPlanTodayTargetSection}
+                                            <button
+                                                class="mandala-subgrid-btn mandala-subgrid-btn--today"
+                                                type="button"
+                                                aria-label={todayButtonLabel}
+                                                title={todayButtonLabel}
+                                                on:click={(event) =>
+                                                    focusDayPlanTodayFromButton(
+                                                        event,
+                                                    )}
+                                            >
+                                                <span
+                                                    class="mandala-subgrid-btn__icon"
+                                                >
+                                                    <CalendarDays
+                                                        size={14}
+                                                        strokeWidth={2.2}
+                                                    />
+                                                </span>
+                                            </button>
+                                        {/if}
+                                    {:else}
+                                        <button
+                                            class="mandala-subgrid-btn mandala-subgrid-btn--single"
+                                            type="button"
+                                            aria-label={tx('进入子九宫')}
+                                            on:click={(event) =>
+                                                enterPanelSubgrid(
+                                                    panel.side,
+                                                    event,
+                                                    cell.cardViewModel.nodeId,
+                                                )}
+                                        >
+                                            <span
+                                                class="mandala-subgrid-btn__icon"
+                                            >
+                                                <MandalaNavIcon
+                                                    direction="down"
+                                                    size={14}
+                                                    strokeWidth={2.2}
+                                                />
+                                            </span>
+                                        </button>
+                                    {/if}
+                                </div>
                             {/if}
                         {:else}
-                            <button
-                                class="mandala-subgrid-btn mandala-subgrid-btn--single"
-                                type="button"
-                                aria-label={tx('进入子九宫')}
-                                on:click={(event) =>
-                                    enterSubgridFromButton(
-                                        event,
-                                        cell.cardViewModel.nodeId,
-                                    )}
-                            >
-                                <span class="mandala-subgrid-btn__icon">
-                                    <MandalaNavIcon
-                                        direction="down"
-                                        size={14}
-                                        strokeWidth={2.2}
-                                    />
-                                </span>
-                            </button>
+                            <div class="mandala-card-grid__empty">
+                                {cell.section}
+                            </div>
                         {/if}
                     </div>
-                {/if}
-            {:else}
-                <div class="mandala-card-grid__empty">
-                    {cell.section}
-                </div>
-            {/if}
-        </div>
+                {/each}
+            </div>
+        </section>
     {/each}
 </div>
 
 <style>
+    .day-plan-panels {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+        gap: var(--mandala-gap);
+    }
+
+    .day-plan-panel {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .day-plan-dual-grid .day-plan-panel {
+        border: 1px solid var(--background-modifier-border);
+        border-radius: var(--radius-s);
+        overflow: hidden;
+    }
+
+    .day-plan-panel > .mandala-grid--core {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
     .mandala-grid {
         display: grid;
         grid-template-columns: repeat(3, var(--node-width));
@@ -197,6 +363,13 @@
             var(--mandala-a4-content-width),
             var(--mandala-a4-content-height)
         );
+    }
+
+    :global(.mandala-a4-mode.is-desktop-square-layout)
+        .day-plan-dual-grid
+        .mandala-grid--core {
+        width: 100%;
+        height: 100%;
     }
 
     .mandala-subgrid-controls {

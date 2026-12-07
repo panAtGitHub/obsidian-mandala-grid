@@ -14,6 +14,14 @@ export type WeekPlanState = {
     calendarSlots?: number[];
 };
 
+export type DayPlanComparisonState = {
+    leftDate: string;
+    rightDate: string;
+    mode: 'free' | 'week' | 'month';
+    locked: boolean;
+    focusedSide: 'left' | 'right';
+};
+
 export const DEFAULT_WEEK_PLAN_CALENDAR_SLOTS = [2, 4] as const;
 
 export const normalizeWeekPlanCalendarSlots = (slots: readonly number[]) =>
@@ -126,6 +134,7 @@ export type ViewState = {
                     activeCell: Nx9ActiveCell | null;
                     weekPlan: WeekPlanState;
                 };
+                dayPlanComparison?: DayPlanComparisonState | null;
             };
             swap: {
                 active: boolean;
