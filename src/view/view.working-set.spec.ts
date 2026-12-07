@@ -178,6 +178,43 @@ describe('view working-set transitions', () => {
         }
     });
 
+    it('does not publish a canceled edit over the current disk content', async () => {
+        const file = Object.assign(new TFile(), { path: 'plan.md' });
+        const external = '<!--section: 1-->external\n<!--section: 2-->two';
+        let disk = external;
+        const persistence = new DocumentPersistence({
+            vault: {
+                getAbstractFileByPath: () => file,
+                process: async (
+                    _file: TFile,
+                    transform: (markdown: string) => string,
+                ) => (disk = transform(disk)),
+            },
+        } as never);
+        const onSectionsCommitted = vi.fn();
+        persistence.addCommitListener({ onSectionsCommitted });
+        persistence.setDiskSource(file.path, external);
+        persistence.queue.queueSections(file.path, [
+            { sectionId: '1', before: 'old', after: 'temporary' },
+            { sectionId: '2', before: 'two', after: 'updated' },
+        ]);
+        persistence.queue.queueSections(file.path, [
+            { sectionId: '1', before: 'temporary', after: 'old' },
+            { sectionId: '2', before: 'updated', after: 'final' },
+        ]);
+
+        await persistence.flush();
+
+        expect(disk).toContain('<!--section: 1-->external');
+        expect(disk).toContain('final');
+        expect(onSectionsCommitted).toHaveBeenCalledOnce();
+        expect(onSectionsCommitted).toHaveBeenCalledWith(
+            file.path,
+            [{ sectionId: '2', before: 'two', after: 'final' }],
+            false,
+        );
+    });
+
     it('keeps edit drafts out of flush and publishes only a confirmed write', async () => {
         const file = Object.assign(new TFile(), { path: 'note.md' });
         let disk = '<!--section: 1-->original\n<!--section: 2-->other';
@@ -241,7 +278,7 @@ describe('view working-set transitions', () => {
         expect(dispatch).not.toHaveBeenCalled();
     });
 
-    it('reuses the confirmed annual desktop edit without rebuilding the source index', async () => {
+    it('searches all annual cells and saves an edit without indexing the view source', async () => {
         const file = Object.assign(new TFile(), { path: 'plan.md' });
         const frontmatter =
             '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n';
@@ -272,8 +309,9 @@ describe('view working-set transitions', () => {
         const view = new MandalaView(new WorkspaceLeaf(), {
             settings: { getValue: DEFAULT_SETTINGS },
         } as never);
-        const dispatch = vi.fn(() => {
+        const dispatch = vi.fn((action: DocumentStoreAction) => {
             state.document.content[nodeId].content = 'saved';
+            view.documentSearch.applyDocumentAction(action, state);
             view.saveDocument({
                 mode: 'content-only',
                 changedSections: ['1.1'],
@@ -284,8 +322,13 @@ describe('view working-set transitions', () => {
             file,
             data: disk,
             sourceRuntime: runtime,
+            fullHydrated: false,
             documentStore: { getValue: () => state, dispatch },
         });
+        expect(view.documentSearch.search('Task 365.8').has('365.8')).toBe(
+            true,
+        );
+        expect(runtime.builtIndex).toBeNull();
         const patch = vi.spyOn(sectionPatches, 'patchSectionContents');
         try {
             view.editSession.startSession(
@@ -300,6 +343,7 @@ describe('view working-set transitions', () => {
             expect(view.getViewData()).toBe(disk);
             expect(runtime.getContent('1.1')).toBe('saved');
             expect(runtime.getContent('2.1')).toContain('2.1');
+            expect(view.documentSearch.search('saved').has('1.1')).toBe(true);
             expect(runtime.builtIndex).toBeNull();
         } finally {
             patch.mockRestore();

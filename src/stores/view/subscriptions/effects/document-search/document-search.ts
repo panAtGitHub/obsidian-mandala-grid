@@ -75,9 +75,16 @@ export class DocumentSearch {
         source?: MandalaSourceRuntime,
     ) => {
         collection.clear();
-        const lookup = source ?? this.view.getSectionLookup?.();
+        const liveLookup = source ?? this.view.getSectionLookup?.();
+        const searchSource =
+            liveLookup instanceof MandalaSourceRuntime &&
+            !liveLookup.builtIndex &&
+            this.view.getCurrentDayPlanDays?.()
+                ? new MandalaSourceRuntime(liveLookup.source)
+                : source;
+        const lookup = searchSource ?? liveLookup;
         const sectionIds =
-            source?.getSectionIds() ??
+            searchSource?.getSectionIds() ??
             this.view.getSourceSectionIds?.() ??
             Object.keys(documentState.sections.section_id);
         for (const sectionId of sectionIds) {

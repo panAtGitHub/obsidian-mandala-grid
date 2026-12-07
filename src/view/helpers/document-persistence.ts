@@ -198,10 +198,13 @@ export class DocumentPersistence {
         const previous = this.getDiskSource(path);
         this.setDiskSource(path, after);
         this.persistSnapshotErrorKeys.delete(path);
+        const committedEdits = edits.filter(
+            ({ before, after }) => before !== after,
+        );
         this.notifyCommit((listener) =>
             listener.onSectionsCommitted?.(
                 path,
-                edits,
+                committedEdits,
                 previous !== undefined && previous !== before,
             ),
         );
