@@ -325,7 +325,7 @@
         height: 100%;
         min-width: 0;
         min-height: 0;
-        gap: var(--mandala-gap);
+        column-gap: var(--mandala-grid-padding);
     }
 
     .day-plan-panel {

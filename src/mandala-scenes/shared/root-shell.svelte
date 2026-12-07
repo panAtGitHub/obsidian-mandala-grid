@@ -325,16 +325,17 @@
     }
 
     .mandala-scroll {
+        --mandala-grid-padding: 12px;
         flex: 1 1 auto;
         overflow-y: auto;
         overflow-x: hidden;
-        padding: 12px;
+        padding: var(--mandala-grid-padding);
     }
 
     :global(body:not(.is-mobile))
         .mandala-root:not(.mandala-a4-mode)
         .mandala-scroll {
-        padding: 12px;
+        padding: var(--mandala-grid-padding);
     }
 
     .mandala-body {
@@ -439,13 +440,13 @@
     }
 
     .mandala-a4-mode .mandala-scroll {
+        --mandala-grid-padding: var(--mandala-a4-margin);
         flex: 0 0 auto;
         width: var(--mandala-a4-width);
         height: var(--mandala-a4-height);
         overflow: hidden;
         align-self: flex-start;
         margin: 0 auto;
-        padding: var(--mandala-a4-margin);
         box-sizing: border-box;
         border: 1px solid var(--background-modifier-border);
         background: var(--background-primary);
