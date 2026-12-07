@@ -583,7 +583,10 @@ export class MandalaView extends TextFileView {
         return true;
     }
 
-    navigateDayPlanComparisonToSection(section: string) {
+    navigateDayPlanComparisonToSection(
+        section: string,
+        side?: DayPlanComparisonSide,
+    ) {
         const comparison = this.dayPlanComparison;
         const dayPlan = parseDayPlanFrontmatter(
             this.documentStore.getValue().file.frontmatter,
@@ -595,7 +598,13 @@ export class MandalaView extends TextFileView {
         if (!targetDate) return false;
 
         let next: DayPlanComparisonState;
-        if (
+        if (side) {
+            next = navigateDayPlanComparisonToDate(
+                { ...comparison, focusedSide: side },
+                dayPlan.year,
+                targetDate,
+            );
+        } else if (
             comparison.leftDate === targetDate &&
             comparison.rightDate === targetDate
         ) {
@@ -2628,7 +2637,7 @@ export class MandalaView extends TextFileView {
         return { ...navigation, canNavigate: false };
     }
 
-    focusDayPlanToday(date: Date = new Date()) {
+    focusDayPlanToday(date: Date = new Date(), side?: DayPlanComparisonSide) {
         const navigation = this.getDayPlanTodayNavigation(date);
         if (!navigation.targetSection) return false;
         if (!navigation.canNavigate) {
@@ -2640,12 +2649,21 @@ export class MandalaView extends TextFileView {
             );
             return false;
         }
+        const comparison = this.dayPlanComparison;
+        const independentSide =
+            comparison?.mode === 'free' && !comparison.locked
+                ? side
+                : undefined;
+        if (side && !independentSide) this.focusDayPlanComparisonSide(side);
         closeNodeEditor(this);
-        this.focusMandalaSection(navigation.targetSection);
+        this.focusMandalaSection(navigation.targetSection, independentSide);
         return true;
     }
 
-    private focusMandalaSection(targetSection: string) {
+    private focusMandalaSection(
+        targetSection: string,
+        comparisonSide?: DayPlanComparisonSide,
+    ) {
         this.cancelFocusMandalaSection();
 
         const requestId = ++this.focusMandalaSectionRequestId;
@@ -2689,7 +2707,12 @@ export class MandalaView extends TextFileView {
 
             this.focusMandalaSectionTimer = null;
             if (this.dayPlanComparison) {
-                if (!this.navigateDayPlanComparisonToSection(targetSection)) {
+                if (
+                    !this.navigateDayPlanComparisonToSection(
+                        targetSection,
+                        comparisonSide,
+                    )
+                ) {
                     return;
                 }
                 this.viewStore.dispatch({
@@ -2722,7 +2745,12 @@ export class MandalaView extends TextFileView {
             this.recordPerfEvent('view.focus-section', focusPerfPayload);
         };
 
-        this.focusMandalaSectionTimer = window.setTimeout(() => run(0), 80);
+        if (comparisonSide) {
+            // Finish a pane's jump before a second click can cancel the timer.
+            run(0);
+        } else {
+            this.focusMandalaSectionTimer = window.setTimeout(() => run(0), 80);
+        }
     }
 
     private shouldSkipAutoFocusToday() {

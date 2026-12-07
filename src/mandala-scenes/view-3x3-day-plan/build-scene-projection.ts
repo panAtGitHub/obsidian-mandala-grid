@@ -10,6 +10,7 @@ import {
 } from 'src/mandala-scenes/shared/scene-projection';
 import type { ThreeByThreeCellViewModel } from 'src/mandala-scenes/view-3x3/assemble-cell-view-model';
 import type { DayPlanComparisonProjection } from 'src/mandala-scenes/shared/scene-projection';
+import type { DayPlanComparisonSide } from 'src/mandala-display/logic/day-plan-comparison';
 
 export const buildThreeByThreeDayPlanSceneProjectionProps = ({
     cells,
@@ -44,7 +45,10 @@ export const buildThreeByThreeDayPlanSceneProjectionProps = ({
     activeCoreSection: string | null;
     enterSubgridFromButton: (event: MouseEvent, nodeId: string) => void;
     exitSubgridFromButton: (event: MouseEvent) => void;
-    focusDayPlanTodayFromButton: (event: MouseEvent) => void;
+    focusDayPlanTodayFromButton: (
+        event: MouseEvent,
+        side?: DayPlanComparisonSide,
+    ) => void;
     onMobileCardDoubleClick: MandalaCardMobileDoubleClickHandler | null;
     getUpButtonLabel: (theme: string) => string;
     getDownButtonLabel: (theme: string) => string;

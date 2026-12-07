@@ -10,6 +10,7 @@ import type { DocumentState } from 'src/mandala-document/state/document-state-ty
 import type { SectionLookup } from 'src/mandala-document/runtime/section-lookup';
 import { syncThreeByThreeSubgridState } from 'src/mandala-scenes/view-3x3/scene-state';
 import type { MandalaView } from 'src/view/view';
+import type { DayPlanComparisonSide } from 'src/mandala-display/logic/day-plan-comparison';
 
 export const resolveThreeByThreeDayPlanTodayTargetSection = (
     navigation: DayPlanTodayNavigation,
@@ -73,7 +74,8 @@ export const syncThreeByThreeDayPlanSceneState = ({
 export const focusThreeByThreeDayPlanTodayFromButton = (
     view: MandalaView,
     event: MouseEvent,
+    side?: DayPlanComparisonSide,
 ) => {
     event.stopPropagation();
-    view.focusDayPlanToday();
+    view.focusDayPlanToday(undefined, side);
 };

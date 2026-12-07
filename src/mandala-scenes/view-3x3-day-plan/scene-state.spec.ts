@@ -123,7 +123,7 @@ describe('view-3x3-day-plan/scene-state', () => {
         ).toBe('1.3');
     });
 
-    it('stops propagation and focuses the day-plan today target', () => {
+    it('stops propagation and forwards the clicked side for today navigation', () => {
         const stopPropagation = vi.fn();
         const focusDayPlanToday = vi.fn();
 
@@ -134,9 +134,11 @@ describe('view-3x3-day-plan/scene-state', () => {
             {
                 stopPropagation,
             } as unknown as MouseEvent,
+            'left',
         );
 
         expect(stopPropagation).toHaveBeenCalledTimes(1);
         expect(focusDayPlanToday).toHaveBeenCalledTimes(1);
+        expect(focusDayPlanToday).toHaveBeenCalledWith(undefined, 'left');
     });
 });

@@ -15,13 +15,16 @@ import {
 } from 'src/mandala-scenes/view-3x3/controller';
 import { buildThreeByThreeDayPlanSceneProjectionProps } from 'src/mandala-scenes/view-3x3-day-plan/build-scene-projection';
 import type { MandalaView } from 'src/view/view';
+import type { DayPlanComparisonSide } from 'src/mandala-display/logic/day-plan-comparison';
 
 export const createThreeByThreeDayPlanController = (
     view: MandalaView,
     core: ThreeByThreeControllerCore = createThreeByThreeControllerCore(view),
 ): SceneController => {
-    const focusDayPlanToday = (event: MouseEvent) =>
-        focusThreeByThreeDayPlanTodayFromButton(view, event);
+    const focusDayPlanToday = (
+        event: MouseEvent,
+        side?: DayPlanComparisonSide,
+    ) => focusThreeByThreeDayPlanTodayFromButton(view, event, side);
 
     let cachedProjection: ThreeByThreeDayPlanSceneProjection | null = null;
     let cachedCells: ReturnType<

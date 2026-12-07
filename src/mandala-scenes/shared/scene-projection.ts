@@ -94,7 +94,10 @@ export type ThreeByThreeDayPlanSceneProjectionProps = {
         dayPlanTodayTargetSection: string | null;
         activeCoreSection: string | null;
         todayButtonLabel: string;
-        focusDayPlanTodayFromButton: (event: MouseEvent) => void;
+        focusDayPlanTodayFromButton: (
+            event: MouseEvent,
+            side?: DayPlanComparisonSide,
+        ) => void;
         dayPlanComparison?: DayPlanComparisonProjection | null;
     };
 };

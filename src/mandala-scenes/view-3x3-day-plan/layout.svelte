@@ -10,6 +10,7 @@
         resolveCardGridStyle,
         type ResolvedGridStyle,
     } from 'src/mandala-scenes/shared/grid-style';
+    import type { DayPlanComparisonSide } from 'src/mandala-display/logic/day-plan-comparison';
     import type { ThreeByThreeCellViewModel } from 'src/mandala-scenes/view-3x3/assemble-cell-view-model';
     import type { DayPlanComparisonProjection } from 'src/mandala-scenes/shared/scene-projection';
     import MandalaNavIcon from 'src/mandala-scenes/shared/mandala-nav-icon.svelte';
@@ -37,7 +38,10 @@
         nodeId: string,
     ) => void;
     export let exitSubgridFromButton: (event: MouseEvent) => void;
-    export let focusDayPlanTodayFromButton: (event: MouseEvent) => void;
+    export let focusDayPlanTodayFromButton: (
+        event: MouseEvent,
+        side?: DayPlanComparisonSide,
+    ) => void;
     export let getUpButtonLabel: (theme: string) => string;
     export let getDownButtonLabel: (theme: string) => string;
     export let onMobileCardDoubleClick: MandalaCardMobileDoubleClickHandler | null =
@@ -45,7 +49,7 @@
     export let dayPlanComparison: DayPlanComparisonProjection | null = null;
 
     type DisplayPanel = {
-        side: 'single' | 'left' | 'right';
+        side: 'single' | DayPlanComparisonSide;
         theme: string;
         cells: ThreeByThreeCellViewModel[];
     };
@@ -91,14 +95,6 @@
     ) => {
         focusPanel(side);
         exitSubgridFromButton(event);
-    };
-
-    const focusPanelDayPlanToday = (
-        side: DisplayPanel['side'],
-        event: MouseEvent,
-    ) => {
-        focusPanel(side);
-        focusDayPlanTodayFromButton(event);
     };
 </script>
 
@@ -268,9 +264,11 @@
                                                 aria-label={todayButtonLabel}
                                                 title={todayButtonLabel}
                                                 on:click={(event) =>
-                                                    focusPanelDayPlanToday(
-                                                        panel.side,
+                                                    focusDayPlanTodayFromButton(
                                                         event,
+                                                        panel.side === 'single'
+                                                            ? undefined
+                                                            : panel.side,
                                                     )}
                                             >
                                                 <span
