@@ -158,6 +158,8 @@ export const migrateSettings = (settings: Settings | Settings_0_5_4) => {
                     legacyOrientation,
                     normalizedCustomLayouts,
                 );
+                const { dayPlanComparisonMode, dayPlanComparisonLocked } =
+                    mandalaViewRaw;
                 legacyPref.mandalaView = {
                     gridOrientation: selectedLayoutId
                         ? layoutIdToOrientation(selectedLayoutId)
@@ -188,6 +190,14 @@ export const migrateSettings = (settings: Settings | Settings_0_5_4) => {
                                   ),
                               ),
                           }
+                        : {}),
+                    ...(dayPlanComparisonMode === 'free' ||
+                    dayPlanComparisonMode === 'week' ||
+                    dayPlanComparisonMode === 'month'
+                        ? { dayPlanComparisonMode }
+                        : {}),
+                    ...(typeof dayPlanComparisonLocked === 'boolean'
+                        ? { dayPlanComparisonLocked }
                         : {}),
                     nx9RowsPerPage:
                         typeof mandalaViewRaw.nx9RowsPerPage === 'number' &&

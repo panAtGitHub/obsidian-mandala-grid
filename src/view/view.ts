@@ -479,12 +479,22 @@ export class MandalaView extends TextFileView {
         if (!dayPlan) return false;
         closeNodeEditor(this);
         closeCellPreviewDialog(this);
-        this.setDayPlanComparisonState(
-            createInitialDayPlanComparison(dayPlan.year),
+        const path = this.getCurrentFilePath();
+        const preferences = path
+            ? this.plugin.settings.getValue().documents[path]?.mandalaView
+            : undefined;
+        const initial = createInitialDayPlanComparison(dayPlan.year);
+        const comparison = setDayPlanComparisonModeState(
+            {
+                ...initial,
+                locked: preferences?.dayPlanComparisonLocked ?? initial.locked,
+            },
+            dayPlan.year,
+            preferences?.dayPlanComparisonMode ?? initial.mode,
         );
-        const comparison = this.dayPlanComparison;
+        this.setDayPlanComparisonState(comparison);
         this.materializeDayPlanComparisonWorkingSet(comparison);
-        if (comparison) this.focusDayPlanComparisonActiveNode(comparison);
+        this.focusDayPlanComparisonActiveNode(comparison);
         return true;
     }
 
@@ -521,7 +531,18 @@ export class MandalaView extends TextFileView {
         this.focusDayPlanComparisonActiveNode(next);
     }
 
-    setDayPlanComparisonMode(mode: 'free' | 'week' | 'month') {
+    private persistDayPlanComparisonPreferences(
+        change: Partial<Pick<DayPlanComparisonState, 'mode' | 'locked'>>,
+    ) {
+        const path = this.getCurrentFilePath();
+        if (!path) return;
+        this.plugin.settings.dispatch({
+            type: 'settings/documents/persist-day-plan-comparison',
+            payload: { path, ...change },
+        });
+    }
+
+    setDayPlanComparisonMode(mode: DayPlanComparisonState['mode']) {
         const comparison = this.dayPlanComparison;
         const dayPlan = parseDayPlanFrontmatter(
             this.documentStore.getValue().file.frontmatter,
@@ -535,15 +556,16 @@ export class MandalaView extends TextFileView {
         const next = this.dayPlanComparison;
         this.materializeDayPlanComparisonWorkingSet(next);
         if (next) this.focusDayPlanComparisonActiveNode(next);
+        this.persistDayPlanComparisonPreferences({ mode });
         return true;
     }
 
     toggleDayPlanComparisonLock() {
         const comparison = this.dayPlanComparison;
         if (!comparison) return false;
-        this.setDayPlanComparisonState(
-            toggleDayPlanComparisonLockState(comparison),
-        );
+        const next = toggleDayPlanComparisonLockState(comparison);
+        this.setDayPlanComparisonState(next);
+        this.persistDayPlanComparisonPreferences({ locked: next.locked });
         return true;
     }
 

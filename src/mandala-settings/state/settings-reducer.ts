@@ -187,6 +187,16 @@ const settingsHandlers: Record<string, SettingsActionHandler> = {
             );
         }
     },
+    'settings/documents/persist-day-plan-comparison': (store, action) => {
+        if (action.type !== 'settings/documents/persist-day-plan-comparison')
+            return;
+        const { path, mode, locked } = action.payload;
+        const preferences = getOrCreateMandalaViewPreferences(
+            getOrCreateDocumentPreferences(store, path),
+        );
+        if (mode !== undefined) preferences.dayPlanComparisonMode = mode;
+        if (locked !== undefined) preferences.dayPlanComparisonLocked = locked;
+    },
     'settings/documents/persist-mandala-pinned-sections': (store, action) => {
         if (
             action.type !== 'settings/documents/persist-mandala-pinned-sections'

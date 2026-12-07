@@ -16,6 +16,7 @@ import {
     SavedSearch,
 } from 'src/mandala-settings/state/settings-type';
 import type { MandalaCellFormatConfig } from 'src/mandala-settings/state/frontmatter/mandala-cell-format';
+import type { DayPlanComparisonMode } from 'src/mandala-display/logic/day-plan-comparison';
 import { ChangeZoomLevelAction } from 'src/mandala-settings/state/reducers/change-zoom-level';
 import { ToolbarButton } from 'src/ui/toolbar/vertical/config/vertical-toolbar-buttons';
 import { CommandName } from 'src/lang/hotkey-groups';
@@ -155,6 +156,14 @@ export type SettingsActions =
     | ChangeZoomLevelAction
     | PersistActiveNodeAction
     | PersistMandalaViewStateAction
+    | {
+          type: 'settings/documents/persist-day-plan-comparison';
+          payload: {
+              path: string;
+              mode?: DayPlanComparisonMode;
+              locked?: boolean;
+          };
+      }
     | PersistMandalaPinnedSectionsAction
     | PersistMandalaSectionColorsAction
     | {

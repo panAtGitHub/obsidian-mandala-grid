@@ -2,6 +2,7 @@ import { CommandName } from 'src/lang/hotkey-groups';
 import { PersistedViewHotkey } from 'src/view/actions/keyboard-shortcuts/helpers/commands/default-view-hotkeys';
 import { ToolbarButton } from 'src/ui/toolbar/vertical/config/vertical-toolbar-buttons';
 import type { MandalaCellFormatConfig } from 'src/mandala-settings/state/frontmatter/mandala-cell-format';
+import type { DayPlanComparisonMode } from 'src/mandala-display/logic/day-plan-comparison';
 
 export type CustomHotkeys = {
     [command in CommandName]?: {
@@ -53,6 +54,8 @@ export type MandalaViewDocumentPreferences = {
     nx9RowsPerPage: number;
     weekPlanLayout?: 'grid' | 'calendar';
     weekCalendarSlots?: number[];
+    dayPlanComparisonMode?: DayPlanComparisonMode;
+    dayPlanComparisonLocked?: boolean;
     showDetailSidebarDesktop: boolean | null;
     showDetailSidebarMobile: boolean | null;
     pinnedSections: string[];

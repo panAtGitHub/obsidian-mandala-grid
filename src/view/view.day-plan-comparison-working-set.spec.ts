@@ -16,11 +16,13 @@ import { defaultViewState } from 'src/stores/view/default-view-state';
 import { viewReducer } from 'src/stores/view/view-reducer';
 import { documentReducer } from 'src/mandala-document/state/document-reducer';
 import { DEFAULT_SETTINGS } from 'src/mandala-settings/state/default-settings';
+import { settingsReducer } from 'src/mandala-settings/state/settings-reducer';
+import { migrateSettings } from 'src/mandala-settings/state/migrations/migrate-settings';
 import { Store } from 'src/shared/store/store';
 import type { DayPlanComparisonState } from 'src/stores/view/view-state-type';
 
 const buildDayPlanSource = () =>
-    ['340', '341', '342']
+    ['334', '340', '341', '342']
         .flatMap((theme) => [
             `<!--section: ${theme}-->${theme}`,
             ...Array.from(
@@ -41,7 +43,11 @@ const initialComparison: DayPlanComparisonState = {
     focusedSide: 'right',
 };
 
-const createHost = (comparison = initialComparison) => {
+const createHost = (
+    comparison: DayPlanComparisonState | null = initialComparison,
+    settings = DEFAULT_SETTINGS(),
+    path = 'plan.md',
+) => {
     const frontmatter =
         '---\nmandala: true\nmandala_day_plan:\n  enabled: true\n  year: 2026\n---\n';
     const source = buildDayPlanSource();
@@ -61,23 +67,67 @@ const createHost = (comparison = initialComparison) => {
     viewState.ui.mandala.sceneState.dayPlanComparison = comparison;
     const viewStore = new Store(viewState, viewReducer);
     viewStore.setContext(documentStore.getValue().document);
+    const settingsStore = new Store(settings, settingsReducer);
     const view = Object.assign(Object.create(MandalaView.prototype), {
         sourceRuntime: runtime,
         fullHydrated: false,
         data: frontmatter + source,
         documentStore,
         viewStore,
-        plugin: { settings: { getValue: DEFAULT_SETTINGS } },
+        activeFilePath: path,
+        plugin: { settings: settingsStore },
         dayPlanHotCores: new Set(['340', '341', '342']),
         focusMandalaSectionRequestId: 0,
         focusMandalaSectionTimer: null,
         workingSetCenter: null,
         recordPerfEvent: vi.fn(),
     }) as MandalaView;
-    return { view, runtime, viewState };
+    return { view, runtime, viewState, settingsStore };
 };
 
 describe('day-plan comparison working set', () => {
+    it('restores the saved mode and lock across the view cycle and after loading settings', () => {
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(today);
+            const settings = DEFAULT_SETTINGS();
+            settings.view.enable9x9View = true;
+            settings.view.enableNx9View = false;
+            const { view, settingsStore } = createHost(null, settings);
+            expect(view.cycleMandalaMode()).toBe(true);
+            expect(view.dayPlanComparison).toEqual(initialComparison);
+            expect(view.setDayPlanComparisonMode('week')).toBe(true);
+            expect(view.toggleDayPlanComparisonLock()).toBe(true);
+
+            expect(view.cycleMandalaMode()).toBe(true);
+            expect(view.dayPlanComparison).toBeNull();
+            expect(view.mandalaMode).toBe('9x9');
+            expect(view.cycleMandalaMode()).toBe(true);
+            expect(view.mandalaMode).toBe('3x3');
+            expect(view.cycleMandalaMode()).toBe(true);
+            const storedComparison = {
+                ...initialComparison,
+                mode: 'week',
+                locked: true,
+                leftDate: '2026-11-30',
+            };
+            expect(view.dayPlanComparison).toEqual(storedComparison);
+
+            const savedSettings = JSON.parse(
+                JSON.stringify(settingsStore.getValue()),
+            ) as ReturnType<typeof DEFAULT_SETTINGS>;
+            migrateSettings(savedSettings);
+            const reopened = createHost(null, savedSettings).view;
+            expect(reopened.cycleMandalaMode()).toBe(true);
+            expect(reopened.dayPlanComparison).toEqual(storedComparison);
+            const otherFile = createHost(null, savedSettings, 'other.md').view;
+            expect(otherFile.cycleMandalaMode()).toBe(true);
+            expect(otherFile.dayPlanComparison).toEqual(initialComparison);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('materializes both visible grids in one projection', () => {
         const { view } = createHost();
 
