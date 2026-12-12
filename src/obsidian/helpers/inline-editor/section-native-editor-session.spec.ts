@@ -14,7 +14,7 @@ const {
     setViewTypeMock: vi.fn(),
 }));
 
-vi.mock('obsidian', () => {
+vi.mock('obsidian', async (importOriginal) => {
     class MarkdownView {
         editor: {
             setCursor: ReturnType<typeof vi.fn>;
@@ -56,6 +56,8 @@ vi.mock('obsidian', () => {
     }
 
     return {
+        parseYaml: (await importOriginal<typeof import('obsidian')>())
+            .parseYaml,
         getLanguage: () => 'zh',
         MarkdownView,
         Notice: class {},
@@ -193,7 +195,7 @@ const createView = ({
     const setActiveLeafMock = vi.fn();
     const getLeafMock = vi.fn();
     markdownView.editor.setCursor = setCursorMock;
-    markdownView.editor.focus = focusMock;
+    markdownView.setEphemeralState = focusMock;
     markdownView.editor.getCursor = vi.fn(() => editorCursor);
     markdownView.editor.getValue = vi.fn(() => editorValue);
     markdownView.editor.lastLine = vi.fn(
@@ -469,6 +471,45 @@ describe('section-native-editor-session initial cursor placement', () => {
             '### 09-12\n\u200b',
         );
         expect(setCursorMock).toHaveBeenCalledWith({ line: 1, ch: 0 });
+    });
+
+    it('requests mobile input at the generated day-plan list marker', async () => {
+        const sectionContent = '### 阅读';
+        getSectionContentBySection.mockReturnValue(sectionContent);
+        const {
+            view,
+            setSourceMarkdown,
+            focusMock,
+            setCursorMock,
+            createFileMock,
+        } = createView({ sectionContent, variant: 'day-plan' });
+        setSourceMarkdown(`---
+mandala_day_plan:
+  enabled: true
+  year: 2026
+  slots: {"1": 阅读}
+mandala_cell_format:
+  enabled: true
+  dayPlanBody: unordered-list
+---
+<!--section: 1-->root
+<!--section: 1.1-->
+${sectionContent}`);
+
+        await startSectionNativeEditorSession(view as never, 'node-1');
+
+        expect(createFileMock).toHaveBeenCalledWith(
+            expect.any(String),
+            '### 阅读\n- ',
+        );
+        expect(setCursorMock).toHaveBeenCalledWith({ line: 1, ch: 2 });
+        expect(focusMock).toHaveBeenCalledWith({
+            focus: true,
+            focusOnMobile: true,
+        });
+        expect(setCursorMock.mock.invocationCallOrder[0]).toBeLessThan(
+            focusMock.mock.invocationCallOrder[0],
+        );
     });
 
     it('hands native editor focus over once after opening in source mode', async () => {

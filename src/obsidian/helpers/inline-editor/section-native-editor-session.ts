@@ -223,8 +223,9 @@ const setCursorInEditor = (
     markdownView: MarkdownView,
     target: EditorPosition,
 ) => {
-    markdownView.editor.focus();
     markdownView.editor.setCursor(target);
+    // Obsidian only requests the mobile keyboard through the view's focus path.
+    markdownView.setEphemeralState({ focus: true, focusOnMobile: true });
     markdownView.editor.scrollIntoView({ from: target, to: target }, true);
 };
 
