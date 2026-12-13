@@ -80,7 +80,7 @@
 }
 
 .mandala-card .lng-prev ul:not(li ul, .contains-task-list) > li {
-    margin-inline-start: 0.75em;
+    margin-inline-start: 1.125em;
 }
 
 .mandala-card .lng-prev,
