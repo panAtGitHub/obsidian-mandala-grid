@@ -79,7 +79,7 @@
     }
 }
 
-.mandala-card .lng-prev ul:not(li ul, .contains-task-list) > li {
+.mandala-card .lng-prev ul:not(.contains-task-list) > li {
     margin-inline-start: 1.125em;
 }
 
