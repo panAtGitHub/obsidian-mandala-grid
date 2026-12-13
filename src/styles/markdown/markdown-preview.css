@@ -79,6 +79,10 @@
     }
 }
 
+.mandala-card .lng-prev ul:not(li ul, .contains-task-list) {
+    padding-inline-start: 0.75em;
+}
+
 .mandala-card .lng-prev,
 .mandala-card .lng-prev * {
     user-select: none;
