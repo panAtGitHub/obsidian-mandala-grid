@@ -37,9 +37,9 @@ Use a 3×3 grid to divide a day into time blocks, record what actually happened,
 
 ### Two daily grids in one tab / 日计划双窗格
 
-In the desktop development build, open Daily Plan in single-grid view and click the view button in the middle of the toolbar to edit two days side by side. Review yesterday while planning today, or choose **Week** or **Month** to compare the same weekday or date. Lock the dates to move both grids together.
+On desktop (1.2.24 or later), open Daily Plan in single-grid view and click the view button in the middle of the toolbar to edit two days side by side. Review yesterday while planning today, or choose **Week** or **Month** to compare the same weekday or date. Lock the dates to move both grids together.
 
-在桌面开发版中，打开日计划的单九宫格，点击工具栏中央的视图切换按钮，就能在同一个标签页里同时编辑两天的记录。左边回顾昨天，右边安排今天。切到「周」或「月」，还可以对照上周或上月的同一天。锁定日期后，两边会一起翻日。
+在桌面端（1.2.24 及以上版本）打开日计划的单九宫格，点击工具栏中央的视图切换按钮，就能在同一个标签页里同时编辑两天的记录。左边回顾昨天，右边安排今天。切到「周」或「月」，还可以对照上周或上月的同一天。锁定日期后，两边会一起翻日。
 
 - [My Obsidian Morning Journal, Yesterday Beside Today](https://duskpan.com/blog/obsidian-morning-journal/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
 - [用 Obsidian 写晨间日记，为什么我把昨天和今天放在一起？](https://duskpan.com/zh/blog/obsidian-morning-journal/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
