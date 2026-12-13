@@ -32,8 +32,8 @@ Use a 3×3 grid to divide a day into time blocks, record what actually happened,
 
 用 3×3 九宫格划分一天的时间段，记录实际发生的事情，也为复盘和重要的人留出位置。
 
-- [How I Plan and Journal in Obsidian with a 3×3 Grid](https://duskpan.com/blog/mandala-grid-daily-planning/)
-- [用九宫格写日计划和日记：我在 Obsidian 里记录一天的方法](https://duskpan.com/zh/blog/mandala-grid-daily-planning/)
+- [How I Plan and Journal in Obsidian with a 3×3 Grid](https://duskpan.com/blog/mandala-grid-daily-planning/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
+- [用九宫格写日计划和日记：我在 Obsidian 里记录一天的方法](https://duskpan.com/zh/blog/mandala-grid-daily-planning/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
 
 ### Writing presets for daily-plan cells / 日计划格子的写作预设
 
@@ -41,8 +41,8 @@ Set a default body format for the current file so an empty cell can start with a
 
 为当前文件设置默认正文格式，让空白格子可以直接从段落、无序列表或有序列表开始。
 
-- [How I Start Obsidian Daily Plan Cells with a Bullet](https://duskpan.com/blog/mandala-grid-writing-presets/)
-- [用 Mandala Grid 写 Obsidian 日计划：少打一遍列表符号](https://duskpan.com/zh/blog/mandala-grid-writing-presets/)
+- [How I Start Obsidian Daily Plan Cells with a Bullet](https://duskpan.com/blog/mandala-grid-writing-presets/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
+- [用 Mandala Grid 写 Obsidian 日计划：少打一遍列表符号](https://duskpan.com/zh/blog/mandala-grid-writing-presets/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
 
 ### Pin a saved search to the left sidebar / 将保存的搜索固定到左栏
 
@@ -50,10 +50,10 @@ Search for a symbol such as ⭕️, pin the search to the left sidebar, and revi
 
 搜索 ⭕️ 等符号并固定到左栏，就能把不同日期的匹配格子集中起来浏览；文章还介绍了 **Full text** 视图和桌面端键盘导航。
 
-- [I Pinned ⭕️ Tasks to Obsidian’s Left Sidebar](https://duskpan.com/blog/mandala-grid-saved-search-sidebar/)
-- [我把子弹笔记的 ⭕️ 待办固定在 Obsidian 左栏](https://duskpan.com/zh/blog/mandala-grid-saved-search-sidebar/)
+- [I Pinned ⭕️ Tasks to Obsidian’s Left Sidebar](https://duskpan.com/blog/mandala-grid-saved-search-sidebar/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
+- [我把子弹笔记的 ⭕️ 待办固定在 Obsidian 左栏](https://duskpan.com/zh/blog/mandala-grid-saved-search-sidebar/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme)
 
-For a feature overview and installation notes, see the [Mandala Grid plugin page](https://duskpan.com/plugins/mandala-grid/) or [Mandala Grid 插件介绍](https://duskpan.com/zh/plugins/mandala-grid/).
+For a feature overview and installation notes, see the [Mandala Grid plugin page](https://duskpan.com/plugins/mandala-grid/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme) or [Mandala Grid 插件介绍](https://duskpan.com/zh/plugins/mandala-grid/?utm_source=github&utm_medium=referral&utm_campaign=mandala_grid&utm_content=readme).
 
 ## Compatibility
 
